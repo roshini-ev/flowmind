@@ -1,0 +1,13 @@
+# Production override for docker-compose.yml
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+services:
+  postgres:
+    ports: [] # Do not expose PostgreSQL directly to the public internet in production
+
+  backend:
+    environment:
+      SPRING_JPA_DDL_AUTO: validate
+    deploy:
+      resources:
+        limits:
+          memory: 512M

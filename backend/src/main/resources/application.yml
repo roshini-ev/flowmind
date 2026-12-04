@@ -1,0 +1,50 @@
+server:
+  port: ${PORT:${BACKEND_PORT:8080}}
+  shutdown: graceful
+
+spring:
+  application:
+    name: flowmind-backend
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/flowmind}
+    username: ${SPRING_DATASOURCE_USERNAME:flowmind}
+    password: ${SPRING_DATASOURCE_PASSWORD:flowmind}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 10000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${SPRING_JPA_DDL_AUTO:update}
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+
+flowmind:
+  gateway:
+    api-key: ${FLOWMIND_DEVICE_API_KEY:}
+    stale-timeout-sec: ${FLOWMIND_STALE_TIMEOUT_SEC:10}
+    offline-timeout-sec: ${FLOWMIND_OFFLINE_TIMEOUT_SEC:20}
+  cors:
+    allowed-origins: ${FLOWMIND_CORS_ALLOWED_ORIGINS:http://localhost:5500,http://127.0.0.1:5500}
+  detection:
+    calibration-factor: ${FLOWMIND_CALIBRATION_FACTOR:7.5}
+    normal-flow-min-lpm: ${FLOWMIND_NORMAL_FLOW_MIN_LPM:1.50}
+    very-low-flow-max-lpm: ${FLOWMIND_VERY_LOW_FLOW_MAX_LPM:0.40}
+    normal-distance-min-exclusive-cm: ${FLOWMIND_NORMAL_DIST_MIN_CM:20.0}
+    high-distance-max-inclusive-cm: ${FLOWMIND_HIGH_DIST_MAX_CM:12.0}
+    averaging-window-size: ${FLOWMIND_AVERAGING_WINDOW:3}
+    required-consecutive-readings: ${FLOWMIND_REQUIRED_CONSECUTIVE:3}

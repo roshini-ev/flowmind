@@ -1,0 +1,546 @@
+/* FLOWMIND - Industrial Smart Drainage Monitoring Dashboard */
+
+.root {
+    -fx-font-family: "Segoe UI", "Inter", "System", sans-serif;
+    -fx-background-color: #0B1120;
+    -fx-text-fill: #E2E8F0;
+}
+
+.dashboard-scroll {
+    -fx-background-color: #0B1120;
+    -fx-background: #0B1120;
+    -fx-border-color: transparent;
+}
+
+.dashboard-scroll > .viewport {
+    -fx-background-color: #0B1120;
+}
+
+.dashboard-container {
+    -fx-background-color: #0B1120;
+    -fx-padding: 18 22 22 22;
+    -fx-spacing: 16;
+}
+
+/* Header */
+.header-bar {
+    -fx-background-color: #111A2E;
+    -fx-background-radius: 12;
+    -fx-border-color: #1E2D4A;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 14 20;
+}
+
+.brand-badge {
+    -fx-background-color: #172554;
+    -fx-border-color: #38BDF8;
+    -fx-border-width: 1.5;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-min-width: 40;
+    -fx-min-height: 40;
+    -fx-max-width: 40;
+    -fx-max-height: 40;
+    -fx-alignment: center;
+}
+
+.brand-badge-text {
+    -fx-text-fill: #38BDF8;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.brand-title {
+    -fx-text-fill: #F8FAFC;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-letter-spacing: 1.2px;
+}
+
+.brand-subtitle {
+    -fx-text-fill: #94A3B8;
+    -fx-font-size: 12px;
+}
+
+.header-clock {
+    -fx-text-fill: #CBD5E1;
+    -fx-font-size: 13px;
+    -fx-font-family: "Consolas", "Cascadia Mono", monospace;
+    -fx-background-color: #0F172A;
+    -fx-background-radius: 8;
+    -fx-border-color: #1E293B;
+    -fx-border-radius: 8;
+    -fx-padding: 6 12;
+}
+
+.mode-pill {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 5 11;
+    -fx-background-radius: 999;
+    -fx-border-radius: 999;
+}
+
+.mode-hardware {
+    -fx-background-color: rgba(56, 189, 248, 0.14);
+    -fx-text-fill: #38BDF8;
+    -fx-border-color: rgba(56, 189, 248, 0.45);
+}
+
+.mode-simulation {
+    -fx-background-color: rgba(168, 85, 247, 0.20);
+    -fx-text-fill: #D8B4FE;
+    -fx-border-color: rgba(168, 85, 247, 0.60);
+}
+
+.conn-pill {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 5 12;
+    -fx-background-radius: 999;
+    -fx-border-radius: 999;
+}
+
+.conn-connected {
+    -fx-background-color: rgba(34, 197, 94, 0.16);
+    -fx-text-fill: #4ADE80;
+    -fx-border-color: rgba(34, 197, 94, 0.45);
+}
+
+.conn-disconnected {
+    -fx-background-color: rgba(148, 163, 184, 0.12);
+    -fx-text-fill: #94A3B8;
+    -fx-border-color: rgba(148, 163, 184, 0.30);
+}
+
+.conn-simulating {
+    -fx-background-color: rgba(168, 85, 247, 0.16);
+    -fx-text-fill: #C084FC;
+    -fx-border-color: rgba(168, 85, 247, 0.45);
+}
+
+/* Simulation Banner */
+.simulation-banner {
+    -fx-background-color: rgba(147, 51, 234, 0.18);
+    -fx-border-color: #A855F7;
+    -fx-border-width: 1;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-padding: 10 16;
+}
+
+.simulation-banner-text {
+    -fx-text-fill: #E9D5FF;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+}
+
+/* Generic Cards */
+.card {
+    -fx-background-color: #111A2E;
+    -fx-background-radius: 12;
+    -fx-border-color: #1E2D4A;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 16 18;
+}
+
+.card-eyebrow {
+    -fx-text-fill: #7DD3FC;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-letter-spacing: 0.8px;
+}
+
+.card-title {
+    -fx-text-fill: #F1F5F9;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.sensor-tag {
+    -fx-background-color: #172554;
+    -fx-text-fill: #93C5FD;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 3 8;
+    -fx-background-radius: 6;
+}
+
+.primary-tag {
+    -fx-background-color: rgba(34, 197, 94, 0.16);
+    -fx-text-fill: #4ADE80;
+    -fx-border-color: rgba(34, 197, 94, 0.45);
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 3 8;
+}
+
+.supplementary-tag {
+    -fx-background-color: rgba(56, 189, 248, 0.12);
+    -fx-text-fill: #7DD3FC;
+    -fx-border-color: rgba(56, 189, 248, 0.35);
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 3 8;
+}
+
+.metric-value-large {
+    -fx-text-fill: #F8FAFC;
+    -fx-font-size: 32px;
+    -fx-font-weight: bold;
+    -fx-font-family: "Segoe UI Semibold", "Segoe UI", sans-serif;
+}
+
+.metric-value-medium {
+    -fx-text-fill: #CBD5E1;
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+
+.metric-subtext {
+    -fx-text-fill: #94A3B8;
+    -fx-font-size: 12px;
+}
+
+.history-strip {
+    -fx-background-color: #0D1526;
+    -fx-background-radius: 8;
+    -fx-border-color: #1E293B;
+    -fx-border-radius: 8;
+    -fx-padding: 8 10;
+}
+
+.history-text {
+    -fx-text-fill: #94A3B8;
+    -fx-font-size: 11.5px;
+    -fx-font-family: "Consolas", "Cascadia Mono", monospace;
+}
+
+/* Main Blockage Status Panel */
+.hero-status-card {
+    -fx-background-color: #111A2E;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-border-width: 1.5;
+    -fx-border-color: #1E2D4A;
+    -fx-padding: 18 20;
+}
+
+.hero-status-normal {
+    -fx-border-color: rgba(34, 197, 94, 0.65);
+    -fx-background-color: #0F1E24;
+}
+
+.hero-status-warning {
+    -fx-border-color: rgba(250, 204, 21, 0.72);
+    -fx-background-color: #1C1B12;
+}
+
+.hero-status-water-warning {
+    -fx-border-color: rgba(56, 189, 248, 0.72);
+    -fx-background-color: #0F1D2C;
+}
+
+.hero-status-minor {
+    -fx-border-color: rgba(245, 158, 11, 0.70);
+    -fx-background-color: #1C1917;
+}
+
+.hero-status-moderate {
+    -fx-border-color: rgba(249, 115, 22, 0.75);
+    -fx-background-color: #1F1614;
+}
+
+.hero-status-severe {
+    -fx-border-color: rgba(239, 68, 68, 0.85);
+    -fx-background-color: #221319;
+}
+
+.hero-status-error {
+    -fx-border-color: rgba(239, 68, 68, 0.55);
+    -fx-background-color: #191522;
+}
+
+.hero-status-label {
+    -fx-font-size: 28px;
+    -fx-font-weight: bold;
+}
+
+.text-normal { -fx-text-fill: #22C55E; }
+.text-warning { -fx-text-fill: #FACC15; }
+.text-water-warning { -fx-text-fill: #38BDF8; }
+.text-minor { -fx-text-fill: #F59E0B; }
+.text-moderate { -fx-text-fill: #F97316; }
+.text-severe { -fx-text-fill: #EF4444; }
+.text-error { -fx-text-fill: #F87171; }
+
+.hero-distance-box {
+    -fx-background-color: rgba(15, 23, 42, 0.75);
+    -fx-background-radius: 10;
+    -fx-border-color: #26354F;
+    -fx-border-radius: 10;
+    -fx-padding: 10 16;
+    -fx-alignment: center-right;
+}
+
+.hero-distance-value {
+    -fx-text-fill: #F8FAFC;
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+}
+
+.stability-badge {
+    -fx-background-color: #0F172A;
+    -fx-border-color: #334155;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-text-fill: #CBD5E1;
+    -fx-font-size: 11.5px;
+    -fx-padding: 4 10;
+}
+
+.sensor-health-badge {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 4 10;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+}
+
+.sensor-health-both {
+    -fx-background-color: rgba(34, 197, 94, 0.14);
+    -fx-text-fill: #4ADE80;
+    -fx-border-color: rgba(34, 197, 94, 0.45);
+}
+
+.sensor-health-partial {
+    -fx-background-color: rgba(245, 158, 11, 0.16);
+    -fx-text-fill: #FBBF24;
+    -fx-border-color: rgba(245, 158, 11, 0.55);
+}
+
+.sensor-health-error {
+    -fx-background-color: rgba(239, 68, 68, 0.16);
+    -fx-text-fill: #F87171;
+    -fx-border-color: rgba(239, 68, 68, 0.50);
+}
+
+.sensor-health-offline {
+    -fx-background-color: rgba(148, 163, 184, 0.12);
+    -fx-text-fill: #94A3B8;
+    -fx-border-color: rgba(148, 163, 184, 0.30);
+}
+
+/* Threshold Indicator */
+.threshold-item {
+    -fx-background-color: #0D1526;
+    -fx-background-radius: 8;
+    -fx-border-color: #1E293B;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 9 12;
+}
+
+.threshold-active-normal {
+    -fx-background-color: rgba(34, 197, 94, 0.14);
+    -fx-border-color: #22C55E;
+    -fx-border-width: 1.5;
+}
+
+.threshold-active-warning {
+    -fx-background-color: rgba(250, 204, 21, 0.14);
+    -fx-border-color: #FACC15;
+    -fx-border-width: 1.5;
+}
+
+.threshold-active-water-warning {
+    -fx-background-color: rgba(56, 189, 248, 0.14);
+    -fx-border-color: #38BDF8;
+    -fx-border-width: 1.5;
+}
+
+.threshold-active-minor {
+    -fx-background-color: rgba(245, 158, 11, 0.14);
+    -fx-border-color: #F59E0B;
+    -fx-border-width: 1.5;
+}
+
+.threshold-active-moderate {
+    -fx-background-color: rgba(249, 115, 22, 0.14);
+    -fx-border-color: #F97316;
+    -fx-border-width: 1.5;
+}
+
+.threshold-active-severe {
+    -fx-background-color: rgba(239, 68, 68, 0.16);
+    -fx-border-color: #EF4444;
+    -fx-border-width: 1.5;
+}
+
+.threshold-name {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.threshold-range {
+    -fx-text-fill: #94A3B8;
+    -fx-font-size: 11.5px;
+    -fx-font-family: "Consolas", "Cascadia Mono", monospace;
+}
+
+/* Controls: Buttons, ComboBox, Sliders */
+.button {
+    -fx-background-color: #1E293B;
+    -fx-text-fill: #E2E8F0;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-border-color: #334155;
+    -fx-border-radius: 8;
+    -fx-padding: 7 13;
+    -fx-cursor: hand;
+}
+
+.button:hover {
+    -fx-background-color: #283548;
+}
+
+.button:disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
+}
+
+.btn-primary {
+    -fx-background-color: #1D4ED8;
+    -fx-border-color: #3B82F6;
+    -fx-text-fill: #FFFFFF;
+}
+
+.btn-primary:hover {
+    -fx-background-color: #2563EB;
+}
+
+.btn-danger {
+    -fx-background-color: #7F1D1D;
+    -fx-border-color: #EF4444;
+    -fx-text-fill: #FEE2E2;
+}
+
+.btn-danger:hover {
+    -fx-background-color: #991B1B;
+}
+
+.btn-sim-active {
+    -fx-background-color: #6B21A8;
+    -fx-border-color: #A855F7;
+    -fx-text-fill: #FAF5FF;
+}
+
+.btn-preset-normal { -fx-border-color: rgba(34, 197, 94, 0.55); -fx-text-fill: #4ADE80; }
+.btn-preset-reduced { -fx-border-color: rgba(56, 189, 248, 0.55); -fx-text-fill: #7DD3FC; }
+.btn-preset-noflow { -fx-border-color: rgba(250, 204, 21, 0.55); -fx-text-fill: #FDE047; }
+.btn-preset-minor { -fx-border-color: rgba(245, 158, 11, 0.55); -fx-text-fill: #FBBF24; }
+.btn-preset-moderate { -fx-border-color: rgba(249, 115, 22, 0.55); -fx-text-fill: #FB923C; }
+.btn-preset-severe { -fx-border-color: rgba(239, 68, 68, 0.55); -fx-text-fill: #F87171; }
+
+.combo-box {
+    -fx-background-color: #0F172A;
+    -fx-border-color: #334155;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-text-fill: #E2E8F0;
+}
+
+.combo-box .list-cell {
+    -fx-background-color: #0F172A;
+    -fx-text-fill: #E2E8F0;
+    -fx-font-size: 12px;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: #0F172A;
+    -fx-border-color: #334155;
+}
+
+.combo-box-popup .list-cell:hover {
+    -fx-background-color: #1E293B;
+}
+
+.slider .track {
+    -fx-background-color: #1E293B;
+    -fx-pref-height: 5;
+}
+
+.slider .thumb {
+    -fx-background-color: #38BDF8;
+    -fx-pref-width: 14;
+    -fx-pref-height: 14;
+}
+
+/* LineChart */
+.chart {
+    -fx-background-color: transparent;
+    -fx-padding: 6 4 4 4;
+}
+
+.chart-plot-background {
+    -fx-background-color: #0B1221;
+    -fx-border-color: #1E293B;
+    -fx-border-width: 1;
+}
+
+.chart-vertical-grid-lines,
+.chart-horizontal-grid-lines {
+    -fx-stroke: #1A2438;
+    -fx-stroke-dash-array: 3 3;
+}
+
+.axis {
+    -fx-tick-label-fill: #94A3B8;
+    -fx-font-size: 10.5px;
+}
+
+.axis-label {
+    -fx-text-fill: #CBD5E1;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+}
+
+.chart-series-line {
+    -fx-stroke: #38BDF8;
+    -fx-stroke-width: 2.2px;
+}
+
+.chart-line-symbol {
+    -fx-background-color: #38BDF8, #0B1221;
+    -fx-background-insets: 0, 2;
+    -fx-background-radius: 4px;
+    -fx-padding: 3px;
+}
+
+/* Activity Log */
+.activity-log {
+    -fx-background-color: #0B1221;
+    -fx-border-color: #1E293B;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+}
+
+.activity-log .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #CBD5E1;
+    -fx-font-size: 11.5px;
+    -fx-font-family: "Consolas", "Cascadia Mono", monospace;
+    -fx-padding: 5 8;
+    -fx-border-color: transparent transparent #141E33 transparent;
+}
+
+.activity-log .list-cell:odd {
+    -fx-background-color: rgba(30, 41, 59, 0.25);
+}

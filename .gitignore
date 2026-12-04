@@ -1,0 +1,21 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Build outputs
+target/
+backend/target/
+gateway/target/
+gateway/dependency-reduced-pom.xml
+
+# Runtime state
+gateway/.gateway.pid
+
+# IDE & OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini

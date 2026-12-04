@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FLOWMIND — Live Smart Drainage Monitoring</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+    <script src="config.js" defer></script>
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <div class="container">
+        <header class="header-bar">
+            <div class="brand">
+                <div class="brand-badge">FM</div>
+                <div>
+                    <h1>FLOWMIND</h1>
+                    <p class="subtitle">Smart Drainage Monitoring — Public Live Telemetry</p>
+                </div>
+            </div>
+            <div class="header-pills">
+                <span id="freshnessPill" class="pill pill-loading">LOADING</span>
+                <span id="gatewayPill" class="pill pill-offline">GATEWAY: UNKNOWN</span>
+                <span id="esp32Pill" class="pill pill-offline">ESP32: UNKNOWN</span>
+            </div>
+        </header>
+
+        <div id="alertBanner" class="alert-banner hidden" role="status"></div>
+
+        <section class="hero-grid">
+            <div id="statusCard" class="card hero-card status-error">
+                <div class="card-label">CURRENT BLOCKAGE STATUS</div>
+                <div id="blockageStatus" class="hero-status">WAITING FOR DATA</div>
+                <p id="blockageDescription" class="hero-description">
+                    Connecting to the FLOWMIND cloud API to fetch the latest telemetry...
+                </p>
+                <div id="blockageExplanation" class="hero-explanation"></div>
+            </div>
+
+            <div class="card meta-card">
+                <div class="card-label">SYSTEM TELEMETRY STATUS</div>
+                <dl class="meta-list">
+                    <div>
+                        <dt>Last Successful Update</dt>
+                        <dd id="lastUpdate">—</dd>
+                    </div>
+                    <div>
+                        <dt>Data Age</dt>
+                        <dd id="dataAge">—</dd>
+                    </div>
+                    <div>
+                        <dt>Gateway ID</dt>
+                        <dd id="gatewayId">—</dd>
+                    </div>
+                    <div>
+                        <dt>Serial Port</dt>
+                        <dd id="comPort">—</dd>
+                    </div>
+                    <div>
+                        <dt>Sensor Health</dt>
+                        <dd id="sensorHealth">—</dd>
+                    </div>
+                </dl>
+            </div>
+        </section>
+
+        <section class="metrics-grid">
+            <article class="card metric-card">
+                <div class="card-label">PRIMARY SENSOR • YF-S201</div>
+                <h2>Water Flow Rate</h2>
+                <div class="metric-value"><span id="flowRate">—</span> <span class="unit">L/min</span></div>
+                <div class="metric-sub">Pulses/sec: <strong id="pulsesPerSecond">—</strong></div>
+            </article>
+
+            <article class="card metric-card">
+                <div class="card-label">SECONDARY SENSOR • HC-SR04</div>
+                <h2>Water Distance / Level</h2>
+                <div class="metric-value"><span id="distanceCm">—</span> <span class="unit">cm</span></div>
+                <div class="metric-sub">Ultrasonic clearance above water</div>
+            </article>
+
+            <article class="card metric-card">
+                <div class="card-label">CUMULATIVE FLOW</div>
+                <h2>Total Pulses</h2>
+                <div class="metric-value"><span id="totalPulses">—</span></div>
+                <div class="metric-sub">Since last ESP32 reset</div>
+            </article>
+        </section>
+
+        <section class="charts-grid">
+            <div class="card chart-card">
+                <div class="chart-header">
+                    <div>
+                        <div class="card-label">HISTORICAL TELEMETRY</div>
+                        <h2>Water Flow Rate (L/min)</h2>
+                    </div>
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="flowChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card chart-card">
+                <div class="chart-header">
+                    <div>
+                        <div class="card-label">HISTORICAL TELEMETRY</div>
+                        <h2>Ultrasonic Distance (cm)</h2>
+                    </div>
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="distanceChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <footer class="footer-bar">
+            <span>API Endpoint: <code id="apiEndpointLabel">—</code></span>
+            <span>Read-only public dashboard • Auto-refreshes every <span id="pollIntervalLabel">3</span>s</span>
+        </footer>
+    </div>
+</body>
+</html>
