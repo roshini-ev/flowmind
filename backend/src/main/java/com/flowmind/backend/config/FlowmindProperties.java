@@ -11,7 +11,6 @@ public class FlowmindProperties {
     private final Gateway gateway = new Gateway();
     private final Cors cors = new Cors();
     private final Detection detection = new Detection();
-    private final Notifications notifications = new Notifications();
 
     public Gateway getGateway() {
         return gateway;
@@ -23,10 +22,6 @@ public class FlowmindProperties {
 
     public Detection getDetection() {
         return detection;
-    }
-
-    public Notifications getNotifications() {
-        return notifications;
     }
 
     public static class Gateway {
@@ -141,27 +136,6 @@ public class FlowmindProperties {
 
         public void setRequiredConsecutiveReadings(int requiredConsecutiveReadings) {
             this.requiredConsecutiveReadings = requiredConsecutiveReadings;
-        }
-    }
-
-    public static class Notifications {
-        private String fromAddress = "";
-        private long cooldownSeconds = 0;
-
-        public String getFromAddress() {
-            return fromAddress;
-        }
-
-        public void setFromAddress(String fromAddress) {
-            this.fromAddress = fromAddress;
-        }
-
-        public long getCooldownSeconds() {
-            return cooldownSeconds;
-        }
-
-        public void setCooldownSeconds(long cooldownSeconds) {
-            this.cooldownSeconds = cooldownSeconds;
         }
     }
 }

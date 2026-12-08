@@ -114,49 +114,6 @@
             </div>
         </section>
 
-        <section class="card notification-card" aria-labelledby="notificationSettingsTitle">
-            <div class="notification-header">
-                <div>
-                    <div class="card-label">ALERT NOTIFICATIONS • EMAIL</div>
-                    <h2 id="notificationSettingsTitle">Email Notification Settings</h2>
-                </div>
-                <span id="notificationStatusPill" class="pill pill-offline">NOT CONFIGURED</span>
-            </div>
-
-            <form id="notificationForm" class="notification-form" novalidate>
-                <div class="notification-controls">
-                    <div class="field-group">
-                        <label for="notificationEmailInput" class="field-label">Recipient Email Address</label>
-                        <input
-                            id="notificationEmailInput"
-                            type="email"
-                            class="text-input"
-                            placeholder="Enter email for blockage alerts (e.g. alerts@example.com)"
-                            autocomplete="email"
-                            maxlength="254"
-                        >
-                    </div>
-
-                    <label class="toggle-wrap" for="notificationEnabledToggle">
-                        <input id="notificationEnabledToggle" type="checkbox" class="toggle-checkbox">
-                        <span class="toggle-text">Enable Email Alerts</span>
-                    </label>
-
-                    <div class="button-group">
-                        <button id="saveNotificationBtn" type="submit" class="btn btn-primary">Save Email</button>
-                        <button id="sendTestEmailBtn" type="button" class="btn btn-secondary">Send Test Email</button>
-                    </div>
-                </div>
-
-                <div class="notification-meta">
-                    <span>Saved Recipient: <strong id="savedRecipientText">None</strong></span>
-                    <span id="mailProviderHint" class="provider-hint"></span>
-                </div>
-
-                <div id="notificationFeedback" class="notification-feedback hidden" role="status" aria-live="polite"></div>
-            </form>
-        </section>
-
         <footer class="footer-bar">
             <span>API Endpoint: <code id="apiEndpointLabel">—</code></span>
             <span>Read-only public dashboard • Auto-refreshes every <span id="pollIntervalLabel">3</span>s</span>

@@ -23,7 +23,7 @@ public class WebConfig implements WebMvcConfigurer {
         List<String> origins = properties.getCors().originList();
         registry.addMapping("/api/**")
                 .allowedOriginPatterns(origins.toArray(String[]::new))
-                .allowedMethods("GET", "POST", "PUT", "OPTIONS")
+                .allowedMethods("GET", "POST", "OPTIONS")
                 .allowedHeaders("Content-Type", "X-API-Key", "Accept")
                 .maxAge(3600);
     }
