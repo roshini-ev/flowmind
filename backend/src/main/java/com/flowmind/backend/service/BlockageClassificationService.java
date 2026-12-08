@@ -74,6 +74,41 @@ public class BlockageClassificationService {
         return new SensorClassification(SensorSeverity.SEVERE_BLOCKAGE, "SEVERE BLOCKAGE");
     }
 
+    public static BlockageStatus classifyCombinedStatus(Integer pulsesPerSecond, Double distanceCm) {
+        if (pulsesPerSecond == null || pulsesPerSecond < 0) {
+            return BlockageStatus.SENSOR_ERROR;
+        }
+        if (pulsesPerSecond == 0) {
+            return BlockageStatus.SEVERE_BLOCKAGE;
+        }
+        if (pulsesPerSecond <= 3) {
+            return BlockageStatus.POSSIBLE_BLOCKAGE;
+        }
+        if (pulsesPerSecond <= 7) {
+            return BlockageStatus.NEEDS_CONFIRMATION;
+        }
+        // pulsesPerSecond > 7
+        boolean distValid = distanceCm != null
+                && !Double.isNaN(distanceCm)
+                && !Double.isInfinite(distanceCm)
+                && distanceCm >= 0.0
+                && distanceCm <= 500.0;
+        if (!distValid) {
+            return BlockageStatus.NEEDS_CONFIRMATION;
+        }
+        if (distanceCm > 7.0) {
+            return BlockageStatus.NORMAL;
+        }
+        if (distanceCm >= 6.0) {
+            return BlockageStatus.REVIEW;
+        }
+        return BlockageStatus.NEEDS_CONFIRMATION;
+    }
+
+    public static BlockageStatus combineSystemStatus(SensorSeverity flow, SensorSeverity ultrasonic) {
+        return systemStatusFromFlow(flow);
+    }
+
     public static BlockageStatus systemStatusFromFlow(SensorSeverity flow) {
         return switch (flow) {
             case NORMAL -> BlockageStatus.NORMAL;
@@ -81,11 +116,6 @@ public class BlockageClassificationService {
             case SEVERE_BLOCKAGE -> BlockageStatus.SEVERE_BLOCKAGE;
             case UNCLASSIFIED, UNAVAILABLE -> BlockageStatus.SENSOR_ERROR;
         };
-    }
-
-    public static BlockageStatus combineSystemStatus(SensorSeverity flow, SensorSeverity ultrasonic) {
-        // YF-S201 flow sensor is primary; HC-SR04 ultrasonic never overrides flow classification.
-        return systemStatusFromFlow(flow);
     }
 
     public ClassificationResult classifyReading(String gatewayId, Double distanceCm, int pulsesPerSecond) {
@@ -110,7 +140,7 @@ public class BlockageClassificationService {
             sensorHealth = "BOTH_VALID";
         }
 
-        BlockageStatus systemStatus = combineSystemStatus(flowClass.severity(), ultrasonicClass.severity());
+        BlockageStatus systemStatus = classifyCombinedStatus(pulsesPerSecond, distanceCm);
         String explanation = buildExplanation(
                 systemStatus, flowClass, ultrasonicClass, pulsesPerSecond, rawFlowLpm, distanceCm
         );

@@ -95,7 +95,7 @@ class TelemetryControllerIntegrationTest {
     @Test
     void ingestsPersistsClassifiesAndServesLatestAndHistory() throws Exception {
         String payload = """
-                {"gatewayId":"gw-test","distanceCm":2.9,"pulsesPerSecond":4,"totalPulses":150,"comPort":"COM3"}
+                {"gatewayId":"gw-test","distanceCm":8.0,"pulsesPerSecond":8,"totalPulses":150,"comPort":"COM3"}
                 """;
 
         mockMvc.perform(post("/api/v1/readings")
@@ -105,12 +105,13 @@ class TelemetryControllerIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.flowStatus").value("NORMAL"))
                 .andExpect(jsonPath("$.flowStatusLabel").value("NORMAL FLOW"))
-                .andExpect(jsonPath("$.ultrasonicStatus").value("SEVERE_BLOCKAGE"))
-                .andExpect(jsonPath("$.ultrasonicStatusLabel").value("SEVERE BLOCKAGE"))
+                .andExpect(jsonPath("$.ultrasonicStatus").value("NORMAL"))
+                .andExpect(jsonPath("$.ultrasonicStatusLabel").value("NORMAL"))
                 .andExpect(jsonPath("$.blockageStatus").value("NORMAL"));
 
         mockMvc.perform(get("/api/v1/readings/latest"))
                 .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andExpect(jsonPath("$.hasData").value(true))
                 .andExpect(jsonPath("$.freshnessState").value("LIVE"))
                 .andExpect(jsonPath("$.gatewayOnline").value(true))
@@ -118,15 +119,15 @@ class TelemetryControllerIntegrationTest {
                 .andExpect(jsonPath("$.latestReading.blockageStatus").value("NORMAL"))
                 .andExpect(jsonPath("$.latestReading.flowStatus").value("NORMAL"))
                 .andExpect(jsonPath("$.latestReading.flowStatusLabel").value("NORMAL FLOW"))
-                .andExpect(jsonPath("$.latestReading.ultrasonicStatus").value("SEVERE_BLOCKAGE"))
-                .andExpect(jsonPath("$.latestReading.ultrasonicStatusLabel").value("SEVERE BLOCKAGE"))
-                .andExpect(jsonPath("$.latestReading.flowRateLpm").value(closeTo(4.0 / 7.5, 0.01)));
+                .andExpect(jsonPath("$.latestReading.ultrasonicStatus").value("NORMAL"))
+                .andExpect(jsonPath("$.latestReading.ultrasonicStatusLabel").value("NORMAL"))
+                .andExpect(jsonPath("$.latestReading.flowRateLpm").value(closeTo(8.0 / 7.5, 0.01)));
 
         mockMvc.perform(get("/api/v1/readings/history?limit=10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].flowStatus").value("NORMAL"))
-                .andExpect(jsonPath("$[0].ultrasonicStatus").value("SEVERE_BLOCKAGE"));
+                .andExpect(jsonPath("$[0].ultrasonicStatus").value("NORMAL"));
     }
 
     @Test

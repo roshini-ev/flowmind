@@ -3,7 +3,15 @@ package com.flowmind.backend.model;
 public enum BlockageStatus {
     NORMAL(
             "NORMAL",
-            "Water flow rate and water level are within normal operating thresholds."
+            "Water flow rate and ultrasonic clearance are within normal operating thresholds."
+    ),
+    REVIEW(
+            "REVIEW",
+            "Flow rate is normal (>7 pulses/s) while ultrasonic clearance is in the 6-7 cm review band."
+    ),
+    NEEDS_CONFIRMATION(
+            "NEEDS CONFIRMATION",
+            "Flow or ultrasonic reading requires secondary confirmation before classifying as normal or blocked."
     ),
     LOW_FLOW_WARNING(
             "LOW FLOW WARNING",
@@ -14,12 +22,12 @@ public enum BlockageStatus {
             "Water level is high while flow rate remains normal. Monitor channel for downstream restriction."
     ),
     POSSIBLE_BLOCKAGE(
-            "POSSIBLE BLOCKAGE",
-            "Reduced water flow combined with rising water level. Early blockage suspected; inspect channel."
+            "MODERATE BLOCKAGE",
+            "Reduced water flow (1-3 pulses/s). Moderate blockage suspected; inspect channel."
     ),
     SEVERE_BLOCKAGE(
-            "SEVERE BLOCKAGE LIKELY",
-            "Very low flow combined with high or rising water level. Severe blockage likely; immediate action required."
+            "SEVERE BLOCKAGE",
+            "Zero water flow (0 pulses/s). Severe blockage likely; immediate action required."
     ),
     SENSOR_ERROR(
             "SENSOR ERROR",

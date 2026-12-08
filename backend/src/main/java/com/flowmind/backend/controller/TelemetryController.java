@@ -7,6 +7,7 @@ import com.flowmind.backend.model.IngestReadingRequest;
 import com.flowmind.backend.model.ReadingResponse;
 import com.flowmind.backend.service.TelemetryService;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -53,7 +54,9 @@ public class TelemetryController {
 
     @GetMapping("/readings/latest")
     public ResponseEntity<DashboardSnapshotResponse> getLatest() {
-        return ResponseEntity.ok(telemetryService.getLatestSnapshot());
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(telemetryService.getLatestSnapshot());
     }
 
     @GetMapping("/readings/history")
@@ -61,12 +64,16 @@ public class TelemetryController {
             @RequestParam(defaultValue = "60") int limit,
             @RequestParam(required = false) Integer minutes
     ) {
-        return ResponseEntity.ok(telemetryService.getHistory(limit, minutes));
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(telemetryService.getHistory(limit, minutes));
     }
 
     @GetMapping("/status")
     public ResponseEntity<DashboardSnapshotResponse> getStatus() {
-        return ResponseEntity.ok(telemetryService.getLatestSnapshot());
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(telemetryService.getLatestSnapshot());
     }
 
     @GetMapping("/health")

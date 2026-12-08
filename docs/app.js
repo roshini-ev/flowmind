@@ -128,7 +128,9 @@
     function statusClass(status) {
         switch (status) {
             case "NORMAL": return "status-normal";
+            case "REVIEW":
             case "LOW_FLOW_WARNING": return "status-warning";
+            case "NEEDS_CONFIRMATION":
             case "WATER_LEVEL_WARNING": return "status-water-warning";
             case "POSSIBLE_BLOCKAGE": return "status-minor";
             case "SEVERE_BLOCKAGE": return "status-severe";
@@ -194,7 +196,7 @@
         espPill.className = "pill " + (snapshot.esp32Connected ? "pill-live" : "pill-offline");
         espPill.textContent = "ESP32: " + (snapshot.esp32Connected ? "CONNECTED" : "DISCONNECTED");
 
-        el("lastUpdate").textContent = formatTime(snapshot.lastUploadAt || snapshot.gatewayLastSeenAt);
+        el("lastUpdate").textContent = formatTime((reading && reading.recordedAt) || snapshot.lastUploadAt || snapshot.gatewayLastSeenAt);
         el("dataAge").textContent = snapshot.dataAgeSeconds != null ? `${snapshot.dataAgeSeconds}s ago` : "—";
         el("gatewayId").textContent = snapshot.gatewayId || "—";
         el("comPort").textContent = snapshot.comPort || "—";
@@ -277,26 +279,70 @@
         }
     }
 
-    async function refreshDashboard() {
-        try {
-            const [latestRes, historyRes] = await Promise.all([
-                fetch(`${apiBase}/api/v1/readings/latest`, { cache: "no-store" }),
-                fetch(`${apiBase}/api/v1/readings/history?limit=${historyLimit}`, { cache: "no-store" })
-            ]);
+    let requestSeq = 0;
+    let latestAppliedSeq = 0;
+    let latestRenderedId = null;
+    let latestRenderedTs = 0;
+    let lastHistoryReadingId = null;
+    let pollInFlight = false;
 
+    function isStaleReading(snapshot) {
+        const reading = snapshot && snapshot.latestReading;
+        if (!reading) return false;
+        const ts = reading.recordedAt ? Date.parse(reading.recordedAt) : 0;
+        if (latestRenderedId != null && reading.id != null && reading.id < latestRenderedId && ts <= latestRenderedTs) {
+            return true;
+        }
+        if (latestRenderedTs > 0 && ts > 0 && ts < latestRenderedTs) {
+            return true;
+        }
+        return false;
+    }
+
+    async function refreshDashboard() {
+        if (pollInFlight) {
+            return;
+        }
+        pollInFlight = true;
+        const mySeq = ++requestSeq;
+        try {
+            const latestRes = await fetch(`${apiBase}/api/v1/readings/latest`, { cache: "no-store" });
             if (!latestRes.ok) {
                 throw new Error(`Backend returned HTTP ${latestRes.status} for /readings/latest`);
             }
             const snapshot = await latestRes.json();
+            if (mySeq < latestAppliedSeq || isStaleReading(snapshot)) {
+                return;
+            }
+            latestAppliedSeq = mySeq;
+
+            const reading = snapshot.latestReading;
+            if (reading) {
+                if (reading.id != null) {
+                    latestRenderedId = reading.id;
+                }
+                const ts = reading.recordedAt ? Date.parse(reading.recordedAt) : 0;
+                if (!Number.isNaN(ts) && ts > latestRenderedTs) {
+                    latestRenderedTs = ts;
+                }
+            }
+
             renderSnapshot(snapshot);
 
-            if (historyRes.ok) {
-                const history = await historyRes.json();
-                renderHistory(history);
+            const currentId = reading ? reading.id : null;
+            if (lastHistoryReadingId === null || (currentId != null && currentId !== lastHistoryReadingId)) {
+                const historyRes = await fetch(`${apiBase}/api/v1/readings/history?limit=${historyLimit}`, { cache: "no-store" });
+                if (historyRes.ok && mySeq === latestAppliedSeq) {
+                    const history = await historyRes.json();
+                    renderHistory(history);
+                    lastHistoryReadingId = currentId;
+                }
             }
         } catch (err) {
             updateFreshnessPill("OFFLINE");
             setAlert(`Unable to reach cloud backend at ${apiBase}: ${err.message}`, true);
+        } finally {
+            pollInFlight = false;
         }
     }
 

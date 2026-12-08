@@ -26,7 +26,10 @@ public record ReadingResponse(
     public static ReadingResponse fromEntity(SensorReadingEntity entity) {
         var flowClass = BlockageClassificationService.classifyFlowSensor(entity.getPulsesPerSecond());
         var ultrasonicClass = BlockageClassificationService.classifyUltrasonicSensor(entity.getDistanceCm());
-        BlockageStatus systemStatus = BlockageClassificationService.systemStatusFromFlow(flowClass.severity());
+        BlockageStatus systemStatus = BlockageClassificationService.classifyCombinedStatus(
+                entity.getPulsesPerSecond(),
+                entity.getDistanceCm()
+        );
 
         return new ReadingResponse(
                 entity.getId(),
