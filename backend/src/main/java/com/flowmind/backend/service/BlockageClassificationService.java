@@ -12,13 +12,14 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Flow-primary blockage classification service with a minimum 10-second non-blocking
- * classification hold and immediate safety escalation to SEVERE_BLOCKAGE.
+ * Flow-primary blockage classification service with continuous 10-second confirmation.
+ * Main system status depends exclusively on YF-S201 pulse readings; HC-SR04 is secondary only.
  */
 @Service
 public class BlockageClassificationService {
 
-    public static final Duration MINIMUM_HOLD_DURATION = Duration.ofSeconds(10);
+    public static final int REQUIRED_CONFIRMATION_SECONDS = 10;
+    public static final Duration CONFIRMATION_DURATION = Duration.ofSeconds(REQUIRED_CONFIRMATION_SECONDS);
 
     public enum SensorSeverity {
         NORMAL,
@@ -33,19 +34,33 @@ public class BlockageClassificationService {
     ) {
     }
 
+    public record ConfirmationStatus(
+            String message,
+            int elapsedSeconds,
+            int requiredSeconds,
+            boolean confirmed
+    ) {
+    }
+
     public record ClassificationResult(
             BlockageStatus displayedStatus,
             String sensorHealth,
             Double flowRateLpm,
             String explanation,
             SensorClassification flowClassification,
-            SensorClassification ultrasonicClassification
+            SensorClassification ultrasonicClassification,
+            ConfirmationStatus confirmation
     ) {
     }
 
     private static final class GatewayClassificationState {
-        BlockageStatus activeStatus = null;
-        Instant holdStartedAt = null;
+        BlockageStatus confirmedStatus = BlockageStatus.SENSOR_ERROR;
+        boolean hasConfirmedOnce = false;
+        BlockageStatus candidateStatus = null;
+        Instant confirmStartedAt = null;
+        ConfirmationStatus lastConfirmation = new ConfirmationStatus(
+                "Waiting for 10s continuous flow confirmation...", 0, REQUIRED_CONFIRMATION_SECONDS, false
+        );
     }
 
     private final FlowmindProperties properties;
@@ -66,7 +81,7 @@ public class BlockageClassificationService {
         if (pulsesPerSecond == null || pulsesPerSecond < 0) {
             return new SensorClassification(SensorSeverity.UNAVAILABLE, "SENSOR UNAVAILABLE");
         }
-        if (pulsesPerSecond > 3) {
+        if (pulsesPerSecond >= 4) {
             return new SensorClassification(SensorSeverity.NORMAL, "NORMAL FLOW");
         }
         if (pulsesPerSecond >= 1) {
@@ -102,6 +117,15 @@ public class BlockageClassificationService {
     }
 
     public ClassificationResult classifyReading(String gatewayId, Double distanceCm, int pulsesPerSecond) {
+        return classifyReading(gatewayId, distanceCm, pulsesPerSecond, clock.instant());
+    }
+
+    public ClassificationResult classifyReading(
+            String gatewayId,
+            Double distanceCm,
+            int pulsesPerSecond,
+            Instant readingTimestamp
+    ) {
         SensorClassification flowClass = classifyFlowSensor(pulsesPerSecond);
         SensorClassification ultrasonicClass = classifyUltrasonicSensor(distanceCm);
 
@@ -123,55 +147,101 @@ public class BlockageClassificationService {
             sensorHealth = "BOTH_VALID";
         }
 
-        BlockageStatus candidateStatus = systemStatusFromFlow(flowClass.severity());
-        Instant now = clock.instant();
-
+        Instant timestamp = readingTimestamp != null ? readingTimestamp : clock.instant();
         GatewayClassificationState state = states.computeIfAbsent(gatewayId, k -> new GatewayClassificationState());
-        BlockageStatus activeStatus;
-        boolean holdActive = false;
+
+        BlockageStatus activeConfirmedStatus;
+        ConfirmationStatus confirmation;
 
         synchronized (state) {
-            if (state.activeStatus == null) {
-                state.activeStatus = candidateStatus;
-                state.holdStartedAt = now;
-            } else if (candidateStatus == BlockageStatus.SENSOR_ERROR) {
-                state.activeStatus = BlockageStatus.SENSOR_ERROR;
-                state.holdStartedAt = now;
-            } else if (candidateStatus == BlockageStatus.SEVERE_BLOCKAGE
-                    && state.activeStatus != BlockageStatus.SEVERE_BLOCKAGE) {
-                // Safety override: immediate escalation to SEVERE BLOCKAGE without waiting 10s
-                state.activeStatus = BlockageStatus.SEVERE_BLOCKAGE;
-                state.holdStartedAt = now;
-            } else if (candidateStatus != state.activeStatus) {
-                Duration elapsed = Duration.between(state.holdStartedAt, now);
-                if (elapsed.compareTo(MINIMUM_HOLD_DURATION) >= 0) {
-                    state.activeStatus = candidateStatus;
-                    state.holdStartedAt = now;
+            if (!flowValid) {
+                // Do not treat unavailable readings as zero; suspend/reset candidate timer safely.
+                state.candidateStatus = null;
+                state.confirmStartedAt = null;
+                state.lastConfirmation = new ConfirmationStatus(
+                        "FLOW SENSOR UNAVAILABLE – confirmation suspended",
+                        0,
+                        REQUIRED_CONFIRMATION_SECONDS,
+                        false
+                );
+            } else {
+                BlockageStatus candidate = systemStatusFromFlow(flowClass.severity());
+                if (state.hasConfirmedOnce && candidate == state.confirmedStatus) {
+                    state.candidateStatus = candidate;
+                    state.confirmStartedAt = timestamp;
+                    state.lastConfirmation = new ConfirmationStatus(
+                            flowClass.label() + " – confirmed",
+                            REQUIRED_CONFIRMATION_SECONDS,
+                            REQUIRED_CONFIRMATION_SECONDS,
+                            true
+                    );
+                } else if (candidate != state.candidateStatus || state.confirmStartedAt == null) {
+                    state.candidateStatus = candidate;
+                    state.confirmStartedAt = timestamp;
+                    state.lastConfirmation = new ConfirmationStatus(
+                            flowClass.label() + " – confirming (0/" + REQUIRED_CONFIRMATION_SECONDS + " seconds)",
+                            0,
+                            REQUIRED_CONFIRMATION_SECONDS,
+                            false
+                    );
                 } else {
-                    holdActive = true;
+                    long elapsedSec = Math.max(0L, Duration.between(state.confirmStartedAt, timestamp).getSeconds());
+                    if (elapsedSec >= REQUIRED_CONFIRMATION_SECONDS) {
+                        state.confirmedStatus = candidate;
+                        state.hasConfirmedOnce = true;
+                        state.lastConfirmation = new ConfirmationStatus(
+                                flowClass.label() + " – confirmed",
+                                REQUIRED_CONFIRMATION_SECONDS,
+                                REQUIRED_CONFIRMATION_SECONDS,
+                                true
+                        );
+                    } else {
+                        int capped = (int) Math.min(elapsedSec, REQUIRED_CONFIRMATION_SECONDS);
+                        state.lastConfirmation = new ConfirmationStatus(
+                                String.format("%s – confirming (%d/%d seconds)",
+                                        flowClass.label(), capped, REQUIRED_CONFIRMATION_SECONDS),
+                                capped,
+                                REQUIRED_CONFIRMATION_SECONDS,
+                                false
+                        );
+                    }
                 }
             }
-            activeStatus = state.activeStatus;
+            activeConfirmedStatus = state.confirmedStatus;
+            confirmation = state.lastConfirmation;
         }
 
         String explanation = buildExplanation(
-                activeStatus, candidateStatus, holdActive, flowClass, ultrasonicClass, pulsesPerSecond, rawFlowLpm, distanceCm
+                activeConfirmedStatus, confirmation, flowClass, ultrasonicClass, pulsesPerSecond, rawFlowLpm, distanceCm
         );
 
         return new ClassificationResult(
-                activeStatus,
+                activeConfirmedStatus,
                 sensorHealth,
                 rawFlowLpm,
                 explanation,
                 flowClass,
-                ultrasonicClass
+                ultrasonicClass,
+                confirmation
         );
     }
 
+    public ConfirmationStatus getConfirmationStatus(String gatewayId) {
+        if (gatewayId == null) {
+            return null;
+        }
+        GatewayClassificationState state = states.get(gatewayId);
+        if (state == null) {
+            return null;
+        }
+        synchronized (state) {
+            return state.lastConfirmation;
+        }
+    }
+
     private static String buildExplanation(
-            BlockageStatus activeStatus,
-            BlockageStatus candidateStatus,
-            boolean holdActive,
+            BlockageStatus confirmedStatus,
+            ConfirmationStatus confirmation,
             SensorClassification flowClass,
             SensorClassification ultrasonicClass,
             int pulsesPerSecond,
@@ -186,13 +256,8 @@ public class BlockageClassificationService {
                 ? "HC-SR04: unavailable"
                 : String.format("HC-SR04: %s (%.1f cm)", ultrasonicClass.label(), distanceCm);
 
-        if (holdActive) {
-            return String.format(
-                    "%s | %s -> System: %s (10s hold active; latest flow: %s)",
-                    flowPart, distPart, activeStatus.getDisplayName(), candidateStatus.getDisplayName()
-            );
-        }
-        return String.format("%s | %s -> System: %s", flowPart, distPart, activeStatus.getDisplayName());
+        return String.format("%s | %s | Confirmed: %s (%s)",
+                flowPart, distPart, confirmedStatus.getDisplayName(), confirmation.message());
     }
 
     public void resetGateway(String gatewayId) {

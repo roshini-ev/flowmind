@@ -52,7 +52,8 @@ public class TelemetryService {
         var result = classificationService.classifyReading(
                 request.gatewayId(),
                 validDistance,
-                request.pulsesPerSecond()
+                request.pulsesPerSecond(),
+                recordedAt
         );
 
         SensorReadingEntity entity = new SensorReadingEntity();
@@ -128,7 +129,11 @@ public class TelemetryService {
                     null,
                     null,
                     "Waiting for gateway telemetry...",
-                    null
+                    null,
+                    null,
+                    0,
+                    BlockageClassificationService.REQUIRED_CONFIRMATION_SECONDS,
+                    false
             );
         }
 
@@ -162,6 +167,11 @@ public class TelemetryService {
             freshnessState = "LIVE";
         }
 
+        String effectiveGatewayId = gwOpt.map(GatewayStatusEntity::getGatewayId)
+                .or(() -> latestOpt.map(SensorReadingEntity::getGatewayId))
+                .orElse(null);
+        var conf = classificationService.getConfirmationStatus(effectiveGatewayId);
+
         return new DashboardSnapshotResponse(
                 latestOpt.isPresent(),
                 freshnessState,
@@ -170,12 +180,14 @@ public class TelemetryService {
                 lastSeen,
                 lastUpload,
                 ageSec,
-                gwOpt.map(GatewayStatusEntity::getGatewayId)
-                        .or(() -> latestOpt.map(SensorReadingEntity::getGatewayId))
-                        .orElse(null),
+                effectiveGatewayId,
                 gwOpt.map(GatewayStatusEntity::getComPort).orElse(null),
                 gwOpt.map(GatewayStatusEntity::getLastMessage).orElse(null),
-                latestOpt.map(ReadingResponse::fromEntity).orElse(null)
+                latestOpt.map(ReadingResponse::fromEntity).orElse(null),
+                conf != null ? conf.message() : null,
+                conf != null ? conf.elapsedSeconds() : null,
+                conf != null ? conf.requiredSeconds() : BlockageClassificationService.REQUIRED_CONFIRMATION_SECONDS,
+                conf != null ? conf.confirmed() : null
         );
     }
 

@@ -204,6 +204,11 @@
         if (!snapshot.hasData || !reading) {
             card.className = "card hero-card status-error";
             el("blockageStatus").textContent = "NO TELEMETRY YET";
+            const confEl = el("confirmationStatus");
+            if (confEl) {
+                confEl.textContent = snapshot.confirmationMessage || "Waiting for 10s continuous flow confirmation...";
+                confEl.classList.remove("confirmed");
+            }
             el("blockageDescription").textContent = "No readings have been stored in the cloud database yet.";
             el("blockageExplanation").textContent = snapshot.gatewayMessage || "Start the Windows laptop gateway with the ESP32 connected.";
             el("flowRate").textContent = "—";
@@ -219,6 +224,13 @@
 
         card.className = "card hero-card " + statusClass(reading.blockageStatus);
         el("blockageStatus").textContent = reading.blockageDisplayName || reading.blockageStatus;
+        const confEl = el("confirmationStatus");
+        if (confEl) {
+            confEl.textContent = snapshot.confirmationMessage || (reading.blockageStatus === "SENSOR_ERROR"
+                ? "Confirming continuous 10s flow status..."
+                : `${reading.blockageDisplayName || reading.blockageStatus} – confirmed`);
+            confEl.classList.toggle("confirmed", Boolean(snapshot.confirmationConfirmed));
+        }
         el("blockageDescription").textContent = reading.blockageDescription || "";
         el("blockageExplanation").textContent = reading.explanation || "";
         el("sensorHealth").textContent = reading.sensorHealth || "—";

@@ -13,6 +13,10 @@ public record DashboardSnapshotResponse(
         String gatewayId,
         String comPort,
         String gatewayMessage,
-        ReadingResponse latestReading
+        ReadingResponse latestReading,
+        String confirmationMessage,
+        Integer confirmationElapsedSeconds,
+        Integer confirmationRequiredSeconds,
+        Boolean confirmationConfirmed
 ) {
 }

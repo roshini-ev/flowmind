@@ -181,6 +181,17 @@ body {
     margin-bottom: 6px;
 }
 
+.confirmation-status {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--amber);
+    margin-bottom: 8px;
+}
+
+.confirmation-status.confirmed {
+    color: var(--green);
+}
+
 .hero-description {
     color: #CBD5E1;
     font-size: 0.95rem;
