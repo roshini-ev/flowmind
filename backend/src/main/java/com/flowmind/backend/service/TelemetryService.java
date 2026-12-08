@@ -9,6 +9,8 @@ import com.flowmind.backend.model.ReadingResponse;
 import com.flowmind.backend.model.SensorReadingEntity;
 import com.flowmind.backend.repository.GatewayStatusRepository;
 import com.flowmind.backend.repository.SensorReadingRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,20 +24,25 @@ import java.util.Optional;
 @Service
 public class TelemetryService {
 
+    private static final Logger log = LoggerFactory.getLogger(TelemetryService.class);
+
     private final SensorReadingRepository readingRepository;
     private final GatewayStatusRepository gatewayRepository;
     private final BlockageClassificationService classificationService;
+    private final BlockageAlertService blockageAlertService;
     private final FlowmindProperties properties;
 
     public TelemetryService(
             SensorReadingRepository readingRepository,
             GatewayStatusRepository gatewayRepository,
             BlockageClassificationService classificationService,
+            BlockageAlertService blockageAlertService,
             FlowmindProperties properties
     ) {
         this.readingRepository = readingRepository;
         this.gatewayRepository = gatewayRepository;
         this.classificationService = classificationService;
+        this.blockageAlertService = blockageAlertService;
         this.properties = properties;
     }
 
@@ -85,6 +92,13 @@ public class TelemetryService {
         gw.setLastMessage("Receiving telemetry");
         gw.setReadingsCount(gw.getReadingsCount() + 1);
         gatewayRepository.save(gw);
+
+        try {
+            blockageAlertService.evaluateAndNotify(saved);
+        } catch (Exception ex) {
+            log.error("Non-fatal error evaluating blockage alert for gateway {}: {}",
+                    saved.getGatewayId(), ex.getMessage());
+        }
 
         return ReadingResponse.fromEntity(saved);
     }

@@ -28,3 +28,19 @@ CREATE TABLE IF NOT EXISTS gateway_status (
     last_message VARCHAR(255),
     readings_count BIGINT NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS notification_settings (
+    id BIGINT PRIMARY KEY,
+    recipient_email VARCHAR(254),
+    enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS notification_alert_state (
+    gateway_id VARCHAR(64) PRIMARY KEY,
+    last_confirmed_status VARCHAR(32),
+    last_alerted_status VARCHAR(32),
+    last_alerted_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL
+);

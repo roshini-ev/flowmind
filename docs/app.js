@@ -231,7 +231,202 @@
 
     document.addEventListener("DOMContentLoaded", () => {
         initCharts();
+        initNotificationSettings();
         refreshDashboard();
         setInterval(refreshDashboard, pollIntervalMs);
     });
+
+    const EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+    let currentNotificationState = {
+        configured: false,
+        recipientEmail: null,
+        maskedEmail: null,
+        enabled: false,
+        mailProviderConfigured: true
+    };
+
+    function isValidEmail(value) {
+        return typeof value === "string" && value.length <= 254 && EMAIL_REGEX.test(value);
+    }
+
+    function setNotificationFeedback(message, type) {
+        const box = el("notificationFeedback");
+        if (!box) return;
+        if (!message) {
+            box.className = "notification-feedback hidden";
+            box.textContent = "";
+            return;
+        }
+        box.className = `notification-feedback ${type || "info"}`;
+        box.textContent = message;
+    }
+
+    function renderNotificationSettings(data) {
+        currentNotificationState = {
+            configured: Boolean(data && data.configured),
+            recipientEmail: data ? data.recipientEmail : null,
+            maskedEmail: data ? data.maskedEmail : null,
+            enabled: Boolean(data && data.enabled),
+            mailProviderConfigured: data ? Boolean(data.mailProviderConfigured) : false
+        };
+
+        const pill = el("notificationStatusPill");
+        const emailInput = el("notificationEmailInput");
+        const toggle = el("notificationEnabledToggle");
+        const savedText = el("savedRecipientText");
+        const providerHint = el("mailProviderHint");
+        const testBtn = el("sendTestEmailBtn");
+
+        if (emailInput && currentNotificationState.recipientEmail) {
+            emailInput.value = currentNotificationState.recipientEmail;
+        }
+        if (toggle) {
+            toggle.checked = currentNotificationState.configured
+                ? currentNotificationState.enabled
+                : true;
+        }
+        if (savedText) {
+            savedText.textContent = currentNotificationState.configured
+                ? (currentNotificationState.maskedEmail || currentNotificationState.recipientEmail)
+                : "None";
+        }
+        if (testBtn) {
+            testBtn.disabled = !currentNotificationState.configured;
+        }
+        if (pill) {
+            pill.className = "pill";
+            if (!currentNotificationState.configured) {
+                pill.classList.add("pill-offline");
+                pill.textContent = "NOT CONFIGURED";
+            } else if (currentNotificationState.enabled) {
+                pill.classList.add("pill-live");
+                pill.textContent = "ENABLED";
+            } else {
+                pill.classList.add("pill-stale");
+                pill.textContent = "DISABLED";
+            }
+        }
+        if (providerHint) {
+            providerHint.textContent = currentNotificationState.mailProviderConfigured
+                ? ""
+                : "SMTP credentials not configured on backend yet.";
+        }
+    }
+
+    async function loadNotificationSettings() {
+        try {
+            const res = await fetch(`${apiBase}/api/v1/notifications/settings`, { cache: "no-store" });
+            if (!res.ok) {
+                throw new Error(`HTTP ${res.status}`);
+            }
+            const data = await res.json();
+            renderNotificationSettings(data);
+        } catch (err) {
+            setNotificationFeedback(`Unable to load notification settings: ${err.message}`, "error");
+        }
+    }
+
+    async function saveNotificationSettings(recipientEmail, enabled, successMessage) {
+        const saveBtn = el("saveNotificationBtn");
+        if (saveBtn) saveBtn.disabled = true;
+        try {
+            const res = await fetch(`${apiBase}/api/v1/notifications/settings`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ recipientEmail, enabled })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                const msg = data.error || "Email update failed.";
+                setNotificationFeedback(msg, "error");
+                return false;
+            }
+            renderNotificationSettings(data);
+            setNotificationFeedback(successMessage, "success");
+            return true;
+        } catch (err) {
+            setNotificationFeedback("Email update failed.", "error");
+            return false;
+        } finally {
+            if (saveBtn) saveBtn.disabled = false;
+        }
+    }
+
+    async function handleTestEmail() {
+        const testBtn = el("sendTestEmailBtn");
+        if (testBtn) {
+            testBtn.disabled = true;
+            testBtn.textContent = "Sending...";
+        }
+        setNotificationFeedback("Sending test email...", "info");
+        try {
+            const res = await fetch(`${apiBase}/api/v1/notifications/test`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) {
+                setNotificationFeedback(data.message || "Test email delivery failed.", "error");
+                return;
+            }
+            setNotificationFeedback(data.message || "Test email sent successfully.", "success");
+        } catch (err) {
+            setNotificationFeedback(`Test email failed: ${err.message}`, "error");
+        } finally {
+            if (testBtn) {
+                testBtn.disabled = !currentNotificationState.configured;
+                testBtn.textContent = "Send Test Email";
+            }
+        }
+    }
+
+    function initNotificationSettings() {
+        const form = el("notificationForm");
+        const emailInput = el("notificationEmailInput");
+        const toggle = el("notificationEnabledToggle");
+        const testBtn = el("sendTestEmailBtn");
+
+        loadNotificationSettings();
+
+        if (form) {
+            form.addEventListener("submit", async (event) => {
+                event.preventDefault();
+                const email = (emailInput ? emailInput.value : "").trim();
+                if (!isValidEmail(email)) {
+                    setNotificationFeedback("Invalid email address.", "error");
+                    return;
+                }
+                const enabled = toggle ? toggle.checked : true;
+                await saveNotificationSettings(email, enabled, "Email saved successfully.");
+            });
+        }
+
+        if (toggle) {
+            toggle.addEventListener("change", async () => {
+                const desiredEnabled = toggle.checked;
+                const inputEmail = (emailInput ? emailInput.value : "").trim();
+                const targetEmail = isValidEmail(inputEmail)
+                    ? inputEmail
+                    : currentNotificationState.recipientEmail;
+
+                if (!targetEmail || !isValidEmail(targetEmail)) {
+                    toggle.checked = !desiredEnabled;
+                    setNotificationFeedback("Invalid email address.", "error");
+                    return;
+                }
+
+                const msg = desiredEnabled
+                    ? "Email notifications enabled."
+                    : "Email notifications disabled.";
+                const ok = await saveNotificationSettings(targetEmail, desiredEnabled, msg);
+                if (!ok) {
+                    toggle.checked = !desiredEnabled;
+                }
+            });
+        }
+
+        if (testBtn) {
+            testBtn.addEventListener("click", handleTestEmail);
+        }
+    }
 })();
