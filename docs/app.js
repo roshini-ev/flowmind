@@ -76,11 +76,11 @@
         if (pulses == null || pulses < 0) {
             return { severity: "UNAVAILABLE", label: "SENSOR UNAVAILABLE" };
         }
-        if (pulses >= 4) {
+        if (pulses > 3) {
             return { severity: "NORMAL", label: "NORMAL FLOW" };
         }
         if (pulses >= 1) {
-            return { severity: "MODERATE_BLOCKAGE", label: "POSSIBLE / MODERATE BLOCKAGE" };
+            return { severity: "MODERATE_BLOCKAGE", label: "MODERATE BLOCKAGE" };
         }
         return { severity: "SEVERE_BLOCKAGE", label: "SEVERE BLOCKAGE" };
     }
@@ -89,13 +89,10 @@
         if (distanceCm == null || Number.isNaN(distanceCm) || distanceCm < 0 || distanceCm > 500) {
             return { severity: "UNAVAILABLE", label: "SENSOR UNAVAILABLE" };
         }
-        if (distanceCm > 7.0) {
+        if (distanceCm < 4.0) {
             return { severity: "NORMAL", label: "NORMAL" };
         }
-        if (distanceCm >= 6.0) {
-            return { severity: "UNCLASSIFIED", label: "UNCLASSIFIED / REVIEW" };
-        }
-        if (distanceCm >= 3.0) {
+        if (distanceCm <= 7.0) {
             return { severity: "MODERATE_BLOCKAGE", label: "MODERATE BLOCKAGE" };
         }
         return { severity: "SEVERE_BLOCKAGE", label: "SEVERE BLOCKAGE" };

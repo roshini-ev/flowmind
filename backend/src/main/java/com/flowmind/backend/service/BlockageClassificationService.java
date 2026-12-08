@@ -2,20 +2,28 @@ package com.flowmind.backend.service;
 
 import com.flowmind.backend.config.FlowmindProperties;
 import com.flowmind.backend.model.BlockageStatus;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 /**
- * Independent sensor-wise classification service for YF-S201 (pulse count per window)
- * and HC-SR04 (ultrasonic distance in cm), plus combined system status derivation.
+ * Flow-primary blockage classification service with a minimum 10-second non-blocking
+ * classification hold and immediate safety escalation to SEVERE_BLOCKAGE.
  */
 @Service
 public class BlockageClassificationService {
+
+    public static final Duration MINIMUM_HOLD_DURATION = Duration.ofSeconds(10);
 
     public enum SensorSeverity {
         NORMAL,
         MODERATE_BLOCKAGE,
         SEVERE_BLOCKAGE,
-        UNCLASSIFIED,
         UNAVAILABLE
     }
 
@@ -35,21 +43,34 @@ public class BlockageClassificationService {
     ) {
     }
 
-    private final FlowmindProperties properties;
+    private static final class GatewayClassificationState {
+        BlockageStatus activeStatus = null;
+        Instant holdStartedAt = null;
+    }
 
+    private final FlowmindProperties properties;
+    private final Clock clock;
+    private final Map<String, GatewayClassificationState> states = new ConcurrentHashMap<>();
+
+    @Autowired
     public BlockageClassificationService(FlowmindProperties properties) {
+        this(properties, Clock.systemUTC());
+    }
+
+    public BlockageClassificationService(FlowmindProperties properties, Clock clock) {
         this.properties = properties;
+        this.clock = clock;
     }
 
     public static SensorClassification classifyFlowSensor(Integer pulsesPerSecond) {
         if (pulsesPerSecond == null || pulsesPerSecond < 0) {
             return new SensorClassification(SensorSeverity.UNAVAILABLE, "SENSOR UNAVAILABLE");
         }
-        if (pulsesPerSecond >= 4) {
+        if (pulsesPerSecond > 3) {
             return new SensorClassification(SensorSeverity.NORMAL, "NORMAL FLOW");
         }
         if (pulsesPerSecond >= 1) {
-            return new SensorClassification(SensorSeverity.MODERATE_BLOCKAGE, "POSSIBLE / MODERATE BLOCKAGE");
+            return new SensorClassification(SensorSeverity.MODERATE_BLOCKAGE, "MODERATE BLOCKAGE");
         }
         return new SensorClassification(SensorSeverity.SEVERE_BLOCKAGE, "SEVERE BLOCKAGE");
     }
@@ -62,51 +83,13 @@ public class BlockageClassificationService {
                 || distanceCm > 500.0) {
             return new SensorClassification(SensorSeverity.UNAVAILABLE, "SENSOR UNAVAILABLE");
         }
-        if (distanceCm > 7.0) {
+        if (distanceCm < 4.0) {
             return new SensorClassification(SensorSeverity.NORMAL, "NORMAL");
         }
-        if (distanceCm >= 6.0) {
-            return new SensorClassification(SensorSeverity.UNCLASSIFIED, "UNCLASSIFIED / REVIEW");
-        }
-        if (distanceCm >= 3.0) {
+        if (distanceCm <= 7.0) {
             return new SensorClassification(SensorSeverity.MODERATE_BLOCKAGE, "MODERATE BLOCKAGE");
         }
         return new SensorClassification(SensorSeverity.SEVERE_BLOCKAGE, "SEVERE BLOCKAGE");
-    }
-
-    public static BlockageStatus classifyCombinedStatus(Integer pulsesPerSecond, Double distanceCm) {
-        if (pulsesPerSecond == null || pulsesPerSecond < 0) {
-            return BlockageStatus.SENSOR_ERROR;
-        }
-        if (pulsesPerSecond == 0) {
-            return BlockageStatus.SEVERE_BLOCKAGE;
-        }
-        if (pulsesPerSecond <= 3) {
-            return BlockageStatus.POSSIBLE_BLOCKAGE;
-        }
-        if (pulsesPerSecond <= 7) {
-            return BlockageStatus.NEEDS_CONFIRMATION;
-        }
-        // pulsesPerSecond > 7
-        boolean distValid = distanceCm != null
-                && !Double.isNaN(distanceCm)
-                && !Double.isInfinite(distanceCm)
-                && distanceCm >= 0.0
-                && distanceCm <= 500.0;
-        if (!distValid) {
-            return BlockageStatus.NEEDS_CONFIRMATION;
-        }
-        if (distanceCm > 7.0) {
-            return BlockageStatus.NORMAL;
-        }
-        if (distanceCm >= 6.0) {
-            return BlockageStatus.REVIEW;
-        }
-        return BlockageStatus.NEEDS_CONFIRMATION;
-    }
-
-    public static BlockageStatus combineSystemStatus(SensorSeverity flow, SensorSeverity ultrasonic) {
-        return systemStatusFromFlow(flow);
     }
 
     public static BlockageStatus systemStatusFromFlow(SensorSeverity flow) {
@@ -114,7 +97,7 @@ public class BlockageClassificationService {
             case NORMAL -> BlockageStatus.NORMAL;
             case MODERATE_BLOCKAGE -> BlockageStatus.POSSIBLE_BLOCKAGE;
             case SEVERE_BLOCKAGE -> BlockageStatus.SEVERE_BLOCKAGE;
-            case UNCLASSIFIED, UNAVAILABLE -> BlockageStatus.SENSOR_ERROR;
+            case UNAVAILABLE -> BlockageStatus.SENSOR_ERROR;
         };
     }
 
@@ -140,13 +123,43 @@ public class BlockageClassificationService {
             sensorHealth = "BOTH_VALID";
         }
 
-        BlockageStatus systemStatus = classifyCombinedStatus(pulsesPerSecond, distanceCm);
+        BlockageStatus candidateStatus = systemStatusFromFlow(flowClass.severity());
+        Instant now = clock.instant();
+
+        GatewayClassificationState state = states.computeIfAbsent(gatewayId, k -> new GatewayClassificationState());
+        BlockageStatus activeStatus;
+        boolean holdActive = false;
+
+        synchronized (state) {
+            if (state.activeStatus == null) {
+                state.activeStatus = candidateStatus;
+                state.holdStartedAt = now;
+            } else if (candidateStatus == BlockageStatus.SENSOR_ERROR) {
+                state.activeStatus = BlockageStatus.SENSOR_ERROR;
+                state.holdStartedAt = now;
+            } else if (candidateStatus == BlockageStatus.SEVERE_BLOCKAGE
+                    && state.activeStatus != BlockageStatus.SEVERE_BLOCKAGE) {
+                // Safety override: immediate escalation to SEVERE BLOCKAGE without waiting 10s
+                state.activeStatus = BlockageStatus.SEVERE_BLOCKAGE;
+                state.holdStartedAt = now;
+            } else if (candidateStatus != state.activeStatus) {
+                Duration elapsed = Duration.between(state.holdStartedAt, now);
+                if (elapsed.compareTo(MINIMUM_HOLD_DURATION) >= 0) {
+                    state.activeStatus = candidateStatus;
+                    state.holdStartedAt = now;
+                } else {
+                    holdActive = true;
+                }
+            }
+            activeStatus = state.activeStatus;
+        }
+
         String explanation = buildExplanation(
-                systemStatus, flowClass, ultrasonicClass, pulsesPerSecond, rawFlowLpm, distanceCm
+                activeStatus, candidateStatus, holdActive, flowClass, ultrasonicClass, pulsesPerSecond, rawFlowLpm, distanceCm
         );
 
         return new ClassificationResult(
-                systemStatus,
+                activeStatus,
                 sensorHealth,
                 rawFlowLpm,
                 explanation,
@@ -156,7 +169,9 @@ public class BlockageClassificationService {
     }
 
     private static String buildExplanation(
-            BlockageStatus systemStatus,
+            BlockageStatus activeStatus,
+            BlockageStatus candidateStatus,
+            boolean holdActive,
             SensorClassification flowClass,
             SensorClassification ultrasonicClass,
             int pulsesPerSecond,
@@ -171,10 +186,16 @@ public class BlockageClassificationService {
                 ? "HC-SR04: unavailable"
                 : String.format("HC-SR04: %s (%.1f cm)", ultrasonicClass.label(), distanceCm);
 
-        return String.format("%s | %s -> System: %s", flowPart, distPart, systemStatus.getDisplayName());
+        if (holdActive) {
+            return String.format(
+                    "%s | %s -> System: %s (10s hold active; latest flow: %s)",
+                    flowPart, distPart, activeStatus.getDisplayName(), candidateStatus.getDisplayName()
+            );
+        }
+        return String.format("%s | %s -> System: %s", flowPart, distPart, activeStatus.getDisplayName());
     }
 
     public void resetGateway(String gatewayId) {
-        // Stateless per-reading classification; retained for API compatibility.
+        states.remove(gatewayId);
     }
 }
