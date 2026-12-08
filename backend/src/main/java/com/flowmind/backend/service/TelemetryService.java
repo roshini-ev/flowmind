@@ -132,7 +132,7 @@ public class TelemetryService {
                     null,
                     null,
                     0,
-                    BlockageClassificationService.REQUIRED_CONFIRMATION_SECONDS,
+                    BlockageClassificationService.MINIMUM_HOLD_SECONDS,
                     false
             );
         }
@@ -186,7 +186,7 @@ public class TelemetryService {
                 latestOpt.map(ReadingResponse::fromEntity).orElse(null),
                 conf != null ? conf.message() : null,
                 conf != null ? conf.elapsedSeconds() : null,
-                conf != null ? conf.requiredSeconds() : BlockageClassificationService.REQUIRED_CONFIRMATION_SECONDS,
+                conf != null ? conf.requiredSeconds() : BlockageClassificationService.MINIMUM_HOLD_SECONDS,
                 conf != null ? conf.confirmed() : null
         );
     }

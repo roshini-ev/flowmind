@@ -24,9 +24,7 @@ public record ReadingResponse(
         String ultrasonicStatusLabel
 ) {
     public static ReadingResponse fromEntity(SensorReadingEntity entity) {
-        var flowClass = entity.getFlowRateLpm() != null
-                ? BlockageClassificationService.classifyFlowRateLpm(entity.getFlowRateLpm())
-                : BlockageClassificationService.classifyFlowSensor(entity.getPulsesPerSecond());
+        var flowClass = BlockageClassificationService.classifyFlowSensor(entity.getPulsesPerSecond());
         var ultrasonicClass = BlockageClassificationService.classifyUltrasonicSensor(entity.getDistanceCm());
         BlockageStatus systemStatus = entity.getBlockageStatus();
 

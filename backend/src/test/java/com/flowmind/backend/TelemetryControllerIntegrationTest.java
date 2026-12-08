@@ -95,18 +95,14 @@ class TelemetryControllerIntegrationTest {
     @Test
     void ingestsPersistsClassifiesAndServesLatestAndHistory() throws Exception {
         Instant t0 = Instant.now().minusSeconds(12);
-        Instant t1 = t0.plusSeconds(10);
+        Instant t1 = t0.plusSeconds(1);
 
         String payload0 = String.format(
-                "{\"gatewayId\":\"gw-test\",\"distanceCm\":8.0,\"pulsesPerSecond\":8,\"totalPulses\":150,\"timestamp\":\"%s\",\"comPort\":\"COM3\"}",
+                "{\"gatewayId\":\"gw-test\",\"distanceCm\":3.0,\"pulsesPerSecond\":7,\"totalPulses\":150,\"timestamp\":\"%s\",\"comPort\":\"COM3\"}",
                 t0
         );
-        String payload1 = String.format(
-                "{\"gatewayId\":\"gw-test\",\"distanceCm\":8.0,\"pulsesPerSecond\":8,\"totalPulses\":158,\"timestamp\":\"%s\",\"comPort\":\"COM3\"}",
-                t1
-        );
 
-        // First reading starts 10s confirmation
+        // First reading (7 pulses, 3 cm) -> immediately NORMAL FLOW (ultrasonic 3 cm never overrides)
         mockMvc.perform(post("/api/v1/readings")
                         .header("X-API-Key", "test-secret-key")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -114,16 +110,9 @@ class TelemetryControllerIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.flowStatus").value("NORMAL"))
                 .andExpect(jsonPath("$.flowStatusLabel").value("NORMAL FLOW"))
-                .andExpect(jsonPath("$.ultrasonicStatus").value("SEVERE_BLOCKAGE"))
-                .andExpect(jsonPath("$.blockageStatus").value("SENSOR_ERROR"));
-
-        // Second reading 10s later confirms NORMAL (ultrasonic SEVERE_BLOCKAGE never overrides)
-        mockMvc.perform(post("/api/v1/readings")
-                        .header("X-API-Key", "test-secret-key")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(payload1))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.blockageStatus").value("NORMAL"));
+                .andExpect(jsonPath("$.ultrasonicStatusLabel").value("MONITORING ONLY"))
+                .andExpect(jsonPath("$.blockageStatus").value("NORMAL"))
+                .andExpect(jsonPath("$.blockageDisplayName").value("NORMAL FLOW"));
 
         mockMvc.perform(get("/api/v1/readings/latest"))
                 .andExpect(status().isOk())
@@ -132,30 +121,35 @@ class TelemetryControllerIntegrationTest {
                 .andExpect(jsonPath("$.freshnessState").value("LIVE"))
                 .andExpect(jsonPath("$.gatewayOnline").value(true))
                 .andExpect(jsonPath("$.esp32Connected").value(true))
-                .andExpect(jsonPath("$.confirmationConfirmed").value(true))
                 .andExpect(jsonPath("$.latestReading.blockageStatus").value("NORMAL"))
-                .andExpect(jsonPath("$.latestReading.flowStatus").value("NORMAL"))
-                .andExpect(jsonPath("$.latestReading.ultrasonicStatus").value("SEVERE_BLOCKAGE"))
-                .andExpect(jsonPath("$.latestReading.flowRateLpm").value(closeTo(8.0 / 7.5, 0.01)));
+                .andExpect(jsonPath("$.latestReading.blockageDisplayName").value("NORMAL FLOW"))
+                .andExpect(jsonPath("$.latestReading.flowRateLpm").value(closeTo(7.0 / 7.5, 0.01)));
 
-        // Intermittent 0 pulses does NOT confirm SEVERE_BLOCKAGE before 10 continuous seconds
+        // Immediate safety escalation: 0 pulses escalates immediately to SEVERE_BLOCKAGE
         String severePayload = String.format(
-                "{\"gatewayId\":\"gw-test\",\"distanceCm\":2.0,\"pulsesPerSecond\":0,\"totalPulses\":158,\"timestamp\":\"%s\",\"comPort\":\"COM3\"}",
-                t1.plusSeconds(1)
+                "{\"gatewayId\":\"gw-test\",\"distanceCm\":15.0,\"pulsesPerSecond\":0,\"totalPulses\":150,\"timestamp\":\"%s\",\"comPort\":\"COM3\"}",
+                t1
         );
         mockMvc.perform(post("/api/v1/readings")
                         .header("X-API-Key", "test-secret-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(severePayload))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.blockageStatus").value("NORMAL"))
+                .andExpect(jsonPath("$.blockageStatus").value("SEVERE_BLOCKAGE"))
+                .andExpect(jsonPath("$.blockageDisplayName").value("SEVERE BLOCKAGE"))
                 .andExpect(jsonPath("$.flowStatus").value("SEVERE_BLOCKAGE"));
 
-        mockMvc.perform(get("/api/v1/readings/latest"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.latestReading.blockageStatus").value("NORMAL"))
-                .andExpect(jsonPath("$.confirmationConfirmed").value(false))
-                .andExpect(jsonPath("$.confirmationMessage").value("SEVERE BLOCKAGE – confirming (0/10 seconds)"));
+        // Subsequent NORMAL reading within 10s must still be held at SEVERE_BLOCKAGE
+        String normalDuringHold = String.format(
+                "{\"gatewayId\":\"gw-test\",\"distanceCm\":15.0,\"pulsesPerSecond\":8,\"totalPulses\":158,\"timestamp\":\"%s\",\"comPort\":\"COM3\"}",
+                t1.plusSeconds(2)
+        );
+        mockMvc.perform(post("/api/v1/readings")
+                        .header("X-API-Key", "test-secret-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(normalDuringHold))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.blockageStatus").value("SEVERE_BLOCKAGE"));
 
         mockMvc.perform(get("/api/v1/readings/history?limit=10"))
                 .andExpect(status().isOk())
