@@ -1,5 +1,7 @@
 package com.flowmind.backend.model;
 
+import com.flowmind.backend.service.BlockageClassificationService;
+
 import java.time.Instant;
 
 public record ReadingResponse(
@@ -15,9 +17,17 @@ public record ReadingResponse(
         String blockageDescription,
         String sensorHealth,
         String explanation,
-        boolean simulated
+        boolean simulated,
+        String flowStatus,
+        String flowStatusLabel,
+        String ultrasonicStatus,
+        String ultrasonicStatusLabel
 ) {
     public static ReadingResponse fromEntity(SensorReadingEntity entity) {
+        var flowClass = BlockageClassificationService.classifyFlowSensor(entity.getPulsesPerSecond());
+        var ultrasonicClass = BlockageClassificationService.classifyUltrasonicSensor(entity.getDistanceCm());
+        BlockageStatus systemStatus = BlockageClassificationService.systemStatusFromFlow(flowClass.severity());
+
         return new ReadingResponse(
                 entity.getId(),
                 entity.getRecordedAt(),
@@ -26,12 +36,16 @@ public record ReadingResponse(
                 entity.getPulsesPerSecond(),
                 entity.getTotalPulses(),
                 entity.getFlowRateLpm(),
-                entity.getBlockageStatus(),
-                entity.getBlockageStatus().getDisplayName(),
-                entity.getBlockageStatus().getDescription(),
+                systemStatus,
+                systemStatus.getDisplayName(),
+                systemStatus.getDescription(),
                 entity.getSensorHealth(),
                 entity.getExplanation(),
-                entity.isSimulated()
+                entity.isSimulated(),
+                flowClass.severity().name(),
+                flowClass.label(),
+                ultrasonicClass.severity().name(),
+                ultrasonicClass.label()
         );
     }
 }

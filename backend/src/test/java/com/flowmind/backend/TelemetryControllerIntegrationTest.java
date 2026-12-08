@@ -94,17 +94,20 @@ class TelemetryControllerIntegrationTest {
 
     @Test
     void ingestsPersistsClassifiesAndServesLatestAndHistory() throws Exception {
-        String normalPayload = """
-                {"gatewayId":"gw-test","distanceCm":26.0,"pulsesPerSecond":15,"totalPulses":150,"comPort":"COM3"}
+        String payload = """
+                {"gatewayId":"gw-test","distanceCm":2.9,"pulsesPerSecond":4,"totalPulses":150,"comPort":"COM3"}
                 """;
 
-        for (int i = 0; i < 3; i++) {
-            mockMvc.perform(post("/api/v1/readings")
-                            .header("X-API-Key", "test-secret-key")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(normalPayload))
-                    .andExpect(status().isCreated());
-        }
+        mockMvc.perform(post("/api/v1/readings")
+                        .header("X-API-Key", "test-secret-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.flowStatus").value("NORMAL"))
+                .andExpect(jsonPath("$.flowStatusLabel").value("NORMAL FLOW"))
+                .andExpect(jsonPath("$.ultrasonicStatus").value("SEVERE_BLOCKAGE"))
+                .andExpect(jsonPath("$.ultrasonicStatusLabel").value("SEVERE BLOCKAGE"))
+                .andExpect(jsonPath("$.blockageStatus").value("NORMAL"));
 
         mockMvc.perform(get("/api/v1/readings/latest"))
                 .andExpect(status().isOk())
@@ -113,11 +116,17 @@ class TelemetryControllerIntegrationTest {
                 .andExpect(jsonPath("$.gatewayOnline").value(true))
                 .andExpect(jsonPath("$.esp32Connected").value(true))
                 .andExpect(jsonPath("$.latestReading.blockageStatus").value("NORMAL"))
-                .andExpect(jsonPath("$.latestReading.flowRateLpm").value(closeTo(2.0, 0.01)));
+                .andExpect(jsonPath("$.latestReading.flowStatus").value("NORMAL"))
+                .andExpect(jsonPath("$.latestReading.flowStatusLabel").value("NORMAL FLOW"))
+                .andExpect(jsonPath("$.latestReading.ultrasonicStatus").value("SEVERE_BLOCKAGE"))
+                .andExpect(jsonPath("$.latestReading.ultrasonicStatusLabel").value("SEVERE BLOCKAGE"))
+                .andExpect(jsonPath("$.latestReading.flowRateLpm").value(closeTo(4.0 / 7.5, 0.01)));
 
         mockMvc.perform(get("/api/v1/readings/history?limit=10"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(3)));
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].flowStatus").value("NORMAL"))
+                .andExpect(jsonPath("$[0].ultrasonicStatus").value("SEVERE_BLOCKAGE"));
     }
 
     @Test

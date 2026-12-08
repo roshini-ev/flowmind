@@ -246,6 +246,71 @@ body {
     color: var(--muted);
 }
 
+.metric-card-primary {
+    border-color: rgba(56, 189, 248, 0.45);
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.12);
+}
+
+.sensor-status-row {
+    margin-top: 10px;
+    font-size: 0.82rem;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.sensor-status-primary {
+    font-weight: 600;
+    color: var(--text);
+}
+
+.sensor-badge {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    letter-spacing: 0.3px;
+}
+
+.sensor-badge-primary {
+    font-size: 0.82rem;
+    padding: 4px 12px;
+}
+
+.sensor-normal {
+    background: rgba(34, 197, 94, 0.16);
+    color: var(--green);
+    border-color: rgba(34, 197, 94, 0.45);
+}
+
+.sensor-moderate {
+    background: rgba(251, 146, 60, 0.16);
+    color: var(--orange);
+    border-color: rgba(251, 146, 60, 0.45);
+}
+
+.sensor-severe {
+    background: rgba(248, 113, 113, 0.16);
+    color: var(--red);
+    border-color: rgba(248, 113, 113, 0.45);
+}
+
+.sensor-unclassified {
+    background: rgba(251, 191, 36, 0.16);
+    color: var(--amber);
+    border-color: rgba(251, 191, 36, 0.45);
+}
+
+.sensor-unknown {
+    background: rgba(148, 163, 184, 0.14);
+    color: var(--muted);
+    border-color: rgba(148, 163, 184, 0.35);
+}
+
 .charts-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
