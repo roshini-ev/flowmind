@@ -186,6 +186,7 @@
     }
 
     function renderSnapshot(snapshot) {
+        const reading = snapshot.latestReading;
         updateFreshnessPill(snapshot.freshnessState);
 
         const gwPill = el("gatewayPill");
@@ -201,7 +202,6 @@
         el("gatewayId").textContent = snapshot.gatewayId || "—";
         el("comPort").textContent = snapshot.comPort || "—";
 
-        const reading = snapshot.latestReading;
         const card = el("statusCard");
 
         if (!snapshot.hasData || !reading) {
