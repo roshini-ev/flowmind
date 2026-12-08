@@ -72,14 +72,28 @@
         });
     }
 
-    function classifyFlowSensor(pulses) {
-        if (pulses == null || pulses < 0) {
+    function classifyFlowSensor(flowRateLpm, pulses) {
+        const rate = flowRateLpm != null ? flowRateLpm : (pulses != null && pulses >= 0 ? pulses / 7.5 : null);
+        if (rate == null || Number.isNaN(rate) || rate < 0) {
             return { severity: "UNAVAILABLE", label: "SENSOR UNAVAILABLE" };
         }
-        if (pulses > 3) {
+        if (rate > 0.80) {
             return { severity: "NORMAL", label: "NORMAL FLOW" };
         }
-        if (pulses >= 1) {
+        if (rate > 0) {
+            return { severity: "MODERATE_BLOCKAGE", label: "MODERATE BLOCKAGE" };
+        }
+        return { severity: "SEVERE_BLOCKAGE", label: "SEVERE BLOCKAGE" };
+    }
+
+    function classifyUltrasonicSensor(distanceCm) {
+        if (distanceCm == null || Number.isNaN(distanceCm) || distanceCm < 0 || distanceCm > 500) {
+            return { severity: "UNAVAILABLE", label: "SENSOR UNAVAILABLE" };
+        }
+        if (distanceCm < 4.0) {
+            return { severity: "NORMAL", label: "NORMAL" };
+        }
+        if (distanceCm <= 7.0) {
             return { severity: "MODERATE_BLOCKAGE", label: "MODERATE BLOCKAGE" };
         }
         return { severity: "SEVERE_BLOCKAGE", label: "SEVERE BLOCKAGE" };
@@ -222,6 +236,7 @@
             el("totalPulses").textContent = "—";
             el("sensorHealth").textContent = "—";
             renderSensorBadge("flowSensorStatus", "UNAVAILABLE", "—", true);
+            renderSensorBadge("ultrasonicSensorStatus", "UNAVAILABLE", "—", false);
             setAlert("Waiting for the laptop gateway to send the first ESP32 reading.", false);
             return;
         }
@@ -245,12 +260,20 @@
         el("distanceCm").textContent = reading.distanceCm != null ? reading.distanceCm.toFixed(1) : "ERR";
         el("totalPulses").textContent = reading.totalPulses >= 0 ? String(reading.totalPulses) : "ERR";
 
-        const flowFallback = classifyFlowSensor(reading.pulsesPerSecond);
+        const flowFallback = classifyFlowSensor(reading.flowRateLpm, reading.pulsesPerSecond);
         renderSensorBadge(
             "flowSensorStatus",
             reading.flowStatus || flowFallback.severity,
             reading.flowStatusLabel || flowFallback.label,
             true
+        );
+
+        const ultrasonicFallback = classifyUltrasonicSensor(reading.distanceCm);
+        renderSensorBadge(
+            "ultrasonicSensorStatus",
+            reading.ultrasonicStatus || ultrasonicFallback.severity,
+            reading.ultrasonicStatusLabel || ultrasonicFallback.label,
+            false
         );
 
         if (snapshot.freshnessState === "OFFLINE") {
