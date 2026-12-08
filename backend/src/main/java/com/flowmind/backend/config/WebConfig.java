@@ -31,6 +31,6 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(apiKeyInterceptor)
-                .addPathPatterns("/api/v1/readings", "/api/v1/gateway/heartbeat");
+                .addPathPatterns("/api/v1/readings", "/api/v1/gateway/heartbeat", "/api/v1/notifications/**");
     }
 }

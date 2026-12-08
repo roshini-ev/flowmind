@@ -72,15 +72,14 @@
         });
     }
 
-    function classifyFlowSensor(flowRateLpm, pulses) {
-        const rate = flowRateLpm != null ? flowRateLpm : (pulses != null && pulses >= 0 ? pulses / 7.5 : null);
-        if (rate == null || Number.isNaN(rate) || rate < 0) {
+    function classifyFlowSensor(pulses) {
+        if (pulses == null || pulses < 0) {
             return { severity: "UNAVAILABLE", label: "SENSOR UNAVAILABLE" };
         }
-        if (rate > 0.80) {
+        if (pulses > 3) {
             return { severity: "NORMAL", label: "NORMAL FLOW" };
         }
-        if (rate > 0) {
+        if (pulses >= 1) {
             return { severity: "MODERATE_BLOCKAGE", label: "MODERATE BLOCKAGE" };
         }
         return { severity: "SEVERE_BLOCKAGE", label: "SEVERE BLOCKAGE" };
@@ -260,7 +259,7 @@
         el("distanceCm").textContent = reading.distanceCm != null ? reading.distanceCm.toFixed(1) : "ERR";
         el("totalPulses").textContent = reading.totalPulses >= 0 ? String(reading.totalPulses) : "ERR";
 
-        const flowFallback = classifyFlowSensor(reading.flowRateLpm, reading.pulsesPerSecond);
+        const flowFallback = classifyFlowSensor(reading.pulsesPerSecond);
         renderSensorBadge(
             "flowSensorStatus",
             reading.flowStatus || flowFallback.severity,

@@ -48,3 +48,10 @@ flowmind:
     high-distance-max-inclusive-cm: ${FLOWMIND_HIGH_DIST_MAX_CM:12.0}
     averaging-window-size: ${FLOWMIND_AVERAGING_WINDOW:3}
     required-consecutive-readings: ${FLOWMIND_REQUIRED_CONSECUTIVE:3}
+  telegram:
+    enabled: ${TELEGRAM_ALERTS_ENABLED:false}
+    bot-token: ${TELEGRAM_BOT_TOKEN:}
+    chat-id: ${TELEGRAM_CHAT_ID:}
+    notify-on-recovery: ${TELEGRAM_NOTIFY_ON_RECOVERY:true}
+    notify-on-moderate: ${TELEGRAM_NOTIFY_ON_MODERATE:false}
+    api-base-url: ${TELEGRAM_API_BASE_URL:https://api.telegram.org}

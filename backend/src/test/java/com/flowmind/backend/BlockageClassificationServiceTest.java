@@ -3,7 +3,6 @@ package com.flowmind.backend;
 import com.flowmind.backend.config.FlowmindProperties;
 import com.flowmind.backend.model.BlockageStatus;
 import com.flowmind.backend.service.BlockageClassificationService;
-import com.flowmind.backend.service.BlockageClassificationService.SensorSeverity;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -38,106 +37,44 @@ class BlockageClassificationServiceTest {
     }
 
     @Test
-    void classifiesExactFlowRateBoundariesAndUltrasonicIndependently() {
-        // 1.20, 0.90, 0.81 -> NORMAL FLOW
-        for (double flow : new double[]{1.20, 0.90, 0.81}) {
-            var res = BlockageClassificationService.classifyFlowRateLpm(flow);
-            assertEquals(SensorSeverity.NORMAL, res.severity(), "flow=" + flow);
-            assertEquals("NORMAL FLOW", res.label(), "flow=" + flow);
-        }
+    void classifiesFlowSensorPulsesExclusivelyRegardlessOfUltrasonicDistance() {
+        var service = new BlockageClassificationService(new FlowmindProperties(), new MutableClock());
 
-        // 0.80, 0.50, 0.10 -> MODERATE BLOCKAGE
-        for (double flow : new double[]{0.80, 0.50, 0.10}) {
-            var res = BlockageClassificationService.classifyFlowRateLpm(flow);
-            assertEquals(SensorSeverity.MODERATE_BLOCKAGE, res.severity(), "flow=" + flow);
-            assertEquals("MODERATE BLOCKAGE", res.label(), "flow=" + flow);
-        }
-
-        // 0.00 -> SEVERE BLOCKAGE
-        var zero = BlockageClassificationService.classifyFlowRateLpm(0.00);
-        assertEquals(SensorSeverity.SEVERE_BLOCKAGE, zero.severity());
-        assertEquals("SEVERE BLOCKAGE", zero.label());
-
-        // Missing / invalid -> UNAVAILABLE (never treated as zero)
-        assertEquals(SensorSeverity.UNAVAILABLE, BlockageClassificationService.classifyFlowRateLpm(null).severity());
-        assertEquals(SensorSeverity.UNAVAILABLE, BlockageClassificationService.classifyFlowRateLpm(-0.1).severity());
-        assertEquals(SensorSeverity.UNAVAILABLE, BlockageClassificationService.classifyFlowRateLpm(Double.NaN).severity());
-        assertEquals(SensorSeverity.UNAVAILABLE, BlockageClassificationService.classifyFlowRateLpm(Double.POSITIVE_INFINITY).severity());
-
-        // Ultrasonic secondary classification remains independent
-        assertEquals(SensorSeverity.NORMAL, BlockageClassificationService.classifyUltrasonicSensor(3.9).severity());
-        assertEquals(SensorSeverity.MODERATE_BLOCKAGE, BlockageClassificationService.classifyUltrasonicSensor(5.0).severity());
-        assertEquals(SensorSeverity.SEVERE_BLOCKAGE, BlockageClassificationService.classifyUltrasonicSensor(8.0).severity());
+        assertEquals(BlockageStatus.NORMAL, service.classifyReading("gw-1", 3.0, 7).displayedStatus());
+        assertEquals(BlockageStatus.NORMAL, service.classifyReading("gw-2", 8.0, 14).displayedStatus());
+        assertEquals(BlockageStatus.POSSIBLE_BLOCKAGE, service.classifyReading("gw-3", 3.0, 3).displayedStatus());
+        assertEquals(BlockageStatus.POSSIBLE_BLOCKAGE, service.classifyReading("gw-4", 10.0, 2).displayedStatus());
+        assertEquals(BlockageStatus.SEVERE_BLOCKAGE, service.classifyReading("gw-5", 3.0, 0).displayedStatus());
+        assertEquals(BlockageStatus.SEVERE_BLOCKAGE, service.classifyReading("gw-6", 15.0, 0).displayedStatus());
+        assertEquals(BlockageStatus.SENSOR_ERROR, service.classifyReading("gw-7", 3.0, -1).displayedStatus());
     }
 
     @Test
-    void confirmsNormalModerateSevereAfterTenContinuousSecondsAndHoldsEachTenSeconds() {
+    void holdsNormalAndModerateForTenSecondsAndEscalatesToSevereImmediately() {
         var clock = new MutableClock();
         var service = new BlockageClassificationService(new FlowmindProperties(), clock);
 
-        // 7 pulses (0.93 L/min > 0.80) continuously for 10s -> NORMAL (even with ultrasonic 15 cm SEVERE)
-        var n0 = service.classifyReading("gw-1", 15.0, 7);
-        assertEquals(BlockageStatus.SENSOR_ERROR, n0.displayedStatus());
-        assertFalse(n0.confirmation().confirmed());
+        // t=0: NORMAL
+        assertEquals(BlockageStatus.NORMAL, service.classifyReading("gw-hold", 3.0, 7).displayedStatus());
 
-        clock.advanceSeconds(10);
-        var n10 = service.classifyReading("gw-1", 15.0, 7);
-        assertEquals(BlockageStatus.NORMAL, n10.displayedStatus());
-        assertTrue(n10.confirmation().confirmed());
-        assertEquals(SensorSeverity.SEVERE_BLOCKAGE, n10.ultrasonicClassification().severity());
+        // t=5s: MODERATE -> held at NORMAL
+        clock.advanceSeconds(5);
+        assertEquals(BlockageStatus.NORMAL, service.classifyReading("gw-hold", 10.0, 2).displayedStatus());
 
-        // 6 pulses (0.80 L/min <= 0.80) continuously for 10s -> MODERATE BLOCKAGE
+        // t=10s: MODERATE -> updates
+        clock.advanceSeconds(5);
+        assertEquals(BlockageStatus.POSSIBLE_BLOCKAGE, service.classifyReading("gw-hold", 10.0, 2).displayedStatus());
+
+        // t=12s: 0 pulses -> IMMEDIATE SEVERE escalation
         clock.advanceSeconds(2);
-        assertEquals(BlockageStatus.NORMAL, service.classifyReading("gw-1", 2.0, 6).displayedStatus());
-        clock.advanceSeconds(9);
-        assertEquals(BlockageStatus.NORMAL, service.classifyReading("gw-1", 2.0, 6).displayedStatus());
-        clock.advanceSeconds(1);
-        var m10 = service.classifyReading("gw-1", 2.0, 1);
-        assertEquals(BlockageStatus.POSSIBLE_BLOCKAGE, m10.displayedStatus());
-        assertEquals("MODERATE BLOCKAGE", m10.displayedStatus().getDisplayName());
+        assertEquals(BlockageStatus.SEVERE_BLOCKAGE, service.classifyReading("gw-hold", 15.0, 0).displayedStatus());
 
-        // 0 pulses (0.00 L/min) continuously for 10s -> SEVERE BLOCKAGE
-        clock.advanceSeconds(2);
-        assertEquals(BlockageStatus.POSSIBLE_BLOCKAGE, service.classifyReading("gw-1", 2.0, 0).displayedStatus());
-        clock.advanceSeconds(9);
-        assertEquals(BlockageStatus.POSSIBLE_BLOCKAGE, service.classifyReading("gw-1", 2.0, 0).displayedStatus());
-        clock.advanceSeconds(1);
-        var s10 = service.classifyReading("gw-1", 2.0, 0);
-        assertEquals(BlockageStatus.SEVERE_BLOCKAGE, s10.displayedStatus());
-        assertEquals("SEVERE BLOCKAGE", s10.displayedStatus().getDisplayName());
+        // t=17s (5s in SEVERE): 7 pulses -> held at SEVERE
+        clock.advanceSeconds(5);
+        assertEquals(BlockageStatus.SEVERE_BLOCKAGE, service.classifyReading("gw-hold", 15.0, 7).displayedStatus());
 
-        // SEVERE -> NORMAL requires 10 continuous seconds of > 0.80 L/min
-        clock.advanceSeconds(2);
-        assertEquals(BlockageStatus.SEVERE_BLOCKAGE, service.classifyReading("gw-1", 2.0, 7).displayedStatus());
-        clock.advanceSeconds(10);
-        assertEquals(BlockageStatus.NORMAL, service.classifyReading("gw-1", 2.0, 7).displayedStatus());
-    }
-
-    @Test
-    void resetsTimerOnRangeSwitchAndSuspendsOnInvalidReadings() {
-        var clock = new MutableClock();
-        var service = new BlockageClassificationService(new FlowmindProperties(), clock);
-
-        // Confirm NORMAL
-        service.classifyReading("gw-2", 2.0, 8);
-        clock.advanceSeconds(10);
-        assertEquals(BlockageStatus.NORMAL, service.classifyReading("gw-2", 2.0, 8).displayedStatus());
-
-        // 6s of MODERATE (0.80 L/min), interrupted by invalid (-1) -> timer resets
-        clock.advanceSeconds(1);
-        service.classifyReading("gw-2", 2.0, 6);
-        clock.advanceSeconds(6);
-        var inv = service.classifyReading("gw-2", 2.0, -1);
-        assertEquals(BlockageStatus.NORMAL, inv.displayedStatus());
-        assertEquals(SensorSeverity.UNAVAILABLE, inv.flowClassification().severity());
-        assertEquals(0, inv.confirmation().elapsedSeconds());
-
-        // Enter SEVERE (0.00 L/min) -> needs full 10s
-        clock.advanceSeconds(1);
-        assertEquals(0, service.classifyReading("gw-2", 2.0, 0).confirmation().elapsedSeconds());
-        clock.advanceSeconds(9);
-        assertEquals(BlockageStatus.NORMAL, service.classifyReading("gw-2", 2.0, 0).displayedStatus());
-        clock.advanceSeconds(1);
-        assertEquals(BlockageStatus.SEVERE_BLOCKAGE, service.classifyReading("gw-2", 2.0, 0).displayedStatus());
+        // t=22s (10s in SEVERE): 7 pulses -> downgrades to NORMAL
+        clock.advanceSeconds(5);
+        assertEquals(BlockageStatus.NORMAL, service.classifyReading("gw-hold", 15.0, 7).displayedStatus());
     }
 }

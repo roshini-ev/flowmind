@@ -94,19 +94,14 @@ class TelemetryControllerIntegrationTest {
 
     @Test
     void ingestsPersistsClassifiesAndServesLatestAndHistory() throws Exception {
-        Instant t0 = Instant.now().minusSeconds(15);
-        Instant t1 = t0.plusSeconds(10);
+        Instant t0 = Instant.now().minusSeconds(12);
+        Instant t1 = t0.plusSeconds(1);
 
         String payload0 = String.format(
                 "{\"gatewayId\":\"gw-test\",\"distanceCm\":3.0,\"pulsesPerSecond\":7,\"totalPulses\":150,\"timestamp\":\"%s\",\"comPort\":\"COM3\"}",
                 t0
         );
-        String payload1 = String.format(
-                "{\"gatewayId\":\"gw-test\",\"distanceCm\":3.0,\"pulsesPerSecond\":7,\"totalPulses\":157,\"timestamp\":\"%s\",\"comPort\":\"COM3\"}",
-                t1
-        );
 
-        // First reading starts 10s continuous confirmation
         mockMvc.perform(post("/api/v1/readings")
                         .header("X-API-Key", "test-secret-key")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -114,15 +109,6 @@ class TelemetryControllerIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.flowStatus").value("NORMAL"))
                 .andExpect(jsonPath("$.flowStatusLabel").value("NORMAL FLOW"))
-                .andExpect(jsonPath("$.ultrasonicStatus").value("NORMAL"))
-                .andExpect(jsonPath("$.blockageStatus").value("SENSOR_ERROR"));
-
-        // 10s later -> NORMAL FLOW confirmed
-        mockMvc.perform(post("/api/v1/readings")
-                        .header("X-API-Key", "test-secret-key")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(payload1))
-                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.blockageStatus").value("NORMAL"))
                 .andExpect(jsonPath("$.blockageDisplayName").value("NORMAL FLOW"));
 
@@ -133,28 +119,37 @@ class TelemetryControllerIntegrationTest {
                 .andExpect(jsonPath("$.freshnessState").value("LIVE"))
                 .andExpect(jsonPath("$.gatewayOnline").value(true))
                 .andExpect(jsonPath("$.esp32Connected").value(true))
-                .andExpect(jsonPath("$.confirmationConfirmed").value(true))
                 .andExpect(jsonPath("$.latestReading.blockageStatus").value("NORMAL"))
                 .andExpect(jsonPath("$.latestReading.blockageDisplayName").value("NORMAL FLOW"))
                 .andExpect(jsonPath("$.latestReading.flowRateLpm").value(closeTo(7.0 / 7.5, 0.01)));
 
-        // Single 0-pulse reading within 10s does NOT confirm SEVERE_BLOCKAGE until 10 continuous seconds
+        // Immediate severe escalation on 0 pulses
         String severePayload = String.format(
-                "{\"gatewayId\":\"gw-test\",\"distanceCm\":15.0,\"pulsesPerSecond\":0,\"totalPulses\":157,\"timestamp\":\"%s\",\"comPort\":\"COM3\"}",
-                t1.plusSeconds(1)
+                "{\"gatewayId\":\"gw-test\",\"distanceCm\":15.0,\"pulsesPerSecond\":0,\"totalPulses\":150,\"timestamp\":\"%s\",\"comPort\":\"COM3\"}",
+                t1
         );
         mockMvc.perform(post("/api/v1/readings")
                         .header("X-API-Key", "test-secret-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(severePayload))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.blockageStatus").value("NORMAL"))
-                .andExpect(jsonPath("$.flowStatus").value("SEVERE_BLOCKAGE"))
-                .andExpect(jsonPath("$.ultrasonicStatus").value("SEVERE_BLOCKAGE"));
+                .andExpect(jsonPath("$.blockageStatus").value("SEVERE_BLOCKAGE"))
+                .andExpect(jsonPath("$.blockageDisplayName").value("SEVERE BLOCKAGE"));
 
         mockMvc.perform(get("/api/v1/readings/history?limit=10"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(3)));
+                .andExpect(jsonPath("$", hasSize(2)));
+
+        // Notification status & test endpoints
+        mockMvc.perform(get("/api/v1/notifications/status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false))
+                .andExpect(jsonPath("$.configured").value(false));
+
+        mockMvc.perform(post("/api/v1/notifications/test")
+                        .header("X-API-Key", "test-secret-key"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.delivered").value(false));
     }
 
     @Test

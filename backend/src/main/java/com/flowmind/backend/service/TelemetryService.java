@@ -26,17 +26,20 @@ public class TelemetryService {
     private final GatewayStatusRepository gatewayRepository;
     private final BlockageClassificationService classificationService;
     private final FlowmindProperties properties;
+    private final BlockageAlertService alertService;
 
     public TelemetryService(
             SensorReadingRepository readingRepository,
             GatewayStatusRepository gatewayRepository,
             BlockageClassificationService classificationService,
-            FlowmindProperties properties
+            FlowmindProperties properties,
+            BlockageAlertService alertService
     ) {
         this.readingRepository = readingRepository;
         this.gatewayRepository = gatewayRepository;
         this.classificationService = classificationService;
         this.properties = properties;
+        this.alertService = alertService;
     }
 
     @Transactional
@@ -86,6 +89,8 @@ public class TelemetryService {
         gw.setLastMessage("Receiving telemetry");
         gw.setReadingsCount(gw.getReadingsCount() + 1);
         gatewayRepository.save(gw);
+
+        alertService.evaluateAndNotify(saved);
 
         return ReadingResponse.fromEntity(saved);
     }

@@ -11,6 +11,7 @@ public class FlowmindProperties {
     private final Gateway gateway = new Gateway();
     private final Cors cors = new Cors();
     private final Detection detection = new Detection();
+    private final Telegram telegram = new Telegram();
 
     public Gateway getGateway() {
         return gateway;
@@ -22,6 +23,10 @@ public class FlowmindProperties {
 
     public Detection getDetection() {
         return detection;
+    }
+
+    public Telegram getTelegram() {
+        return telegram;
     }
 
     public static class Gateway {
@@ -136,6 +141,63 @@ public class FlowmindProperties {
 
         public void setRequiredConsecutiveReadings(int requiredConsecutiveReadings) {
             this.requiredConsecutiveReadings = requiredConsecutiveReadings;
+        }
+    }
+
+    public static class Telegram {
+        private boolean enabled = false;
+        private String botToken = "";
+        private String chatId = "";
+        private boolean notifyOnRecovery = true;
+        private boolean notifyOnModerate = false;
+        private String apiBaseUrl = "https://api.telegram.org";
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public String getBotToken() {
+            return botToken;
+        }
+
+        public void setBotToken(String botToken) {
+            this.botToken = botToken;
+        }
+
+        public String getChatId() {
+            return chatId;
+        }
+
+        public void setChatId(String chatId) {
+            this.chatId = chatId;
+        }
+
+        public boolean isNotifyOnRecovery() {
+            return notifyOnRecovery;
+        }
+
+        public void setNotifyOnRecovery(boolean notifyOnRecovery) {
+            this.notifyOnRecovery = notifyOnRecovery;
+        }
+
+        public boolean isNotifyOnModerate() {
+            return notifyOnModerate;
+        }
+
+        public void setNotifyOnModerate(boolean notifyOnModerate) {
+            this.notifyOnModerate = notifyOnModerate;
+        }
+
+        public String getApiBaseUrl() {
+            return apiBaseUrl;
+        }
+
+        public void setApiBaseUrl(String apiBaseUrl) {
+            this.apiBaseUrl = apiBaseUrl;
         }
     }
 }
